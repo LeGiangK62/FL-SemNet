@@ -27,7 +27,7 @@ This section shows how to run the NR UE on both the server and client sides usin
 ### 1. at UE server
 ````bash
 $ cd cmake_targets
-$ RFSIMULATOR=server ./ran_build/build/nr-uesoftmodem --rfsim -O ../targets/PROJECTS/NR-SIDELINK/CONF/sl_sync_ref.conf --slm-mode 2 --sa --sync-ref
+$ RFSIMULATOR=server ./ran_build/build/nr-uesoftmodem --rfsim -O ../targets/PROJECTS/NR-SIDELINK/CONF/sl_sync_ref.conf --sl-mode 2 --sa --sync-ref
 ````
 When the UE server is started, you should see logs similar to:
 ````bash
