@@ -1,9 +1,9 @@
 services:
-    oai:
+    ue-server:
         tty: true
         image: e2e-build:latest
           #image: ran-build:latest
-        container_name: oai
+        container_name: server
         privileged: true
           #cap_drop:
           #    - ALL
@@ -26,7 +26,10 @@ services:
         # unacceptable DL TCP performance. However, the whole point of
         # containerization is to not be in host mode, so update this to macvlan
         # later.
-        network_mode: "host"
+        #network_mode: "host"
+        networks:
+          docker-br:
+            ipv4_address: 172.28.0.2
           #entrypoint: /bin/bash -c "sleep infinity"
           #entrypoint: /bin/bash
           #healthcheck:
@@ -35,3 +38,52 @@ services:
           #    interval: 10s
           #    timeout: 5s
           #    retries: 5
+    
+    ue-client01:
+        tty: true
+        image: e2e-build:latest
+          #image: ran-build:latest
+        container_name: client-01
+        privileged: true
+          #cap_drop:
+          #    - ALL
+        cap_add:
+          - NET_ADMIN
+          #    - SYS_NICE
+          #    - IPC_LOCK
+        ulimits:
+          core: -1 # for core dumps
+            #environment:
+          #    USE_B2XX: 'yes'
+          #    USE_ADDITIONAL_OPTIONS: --RUs.[0].sdr_addrs serial=30C51D4 --telnetsrv --telnetsrv.shrmod ci --continuous-tx --log_config.global_log_options level,nocolor,time,line_num,function
+        devices:
+          - /dev/bus/usb/:/dev/bus/usb/
+          - /dev/net/tun:/dev/net/tun
+            #volumes:
+          #- ../../conf_files/gnb.sa.band78.51prb.usrpb200.conf:/opt/oai-gnb/etc/gnb.conf
+          #- ./openairinterface5g:/oai-ran/openairinterface5g
+        # for performance reasons, we use host mode: in bridge mode, we have
+        # unacceptable DL TCP performance. However, the whole point of
+        # containerization is to not be in host mode, so update this to macvlan
+        # later.
+        #network_mode: "host"
+        networks:
+          docker-br:
+            ipv4_address: 172.28.0.3
+          #entrypoint: /bin/bash -c "sleep infinity"
+          #entrypoint: /bin/bash
+          #healthcheck:
+          #    # pgrep does NOT work
+          #    test: /bin/bash -c "ps aux | grep -v grep | grep -c softmodem"
+          #    interval: 10s
+          #    timeout: 5s
+          #    retries: 5
+
+networks:
+  docker-br:
+    driver: bridge
+    ipam:
+     config:
+       - subnet: 172.28.0.0/24
+         gateway: 172.28.0.1
+

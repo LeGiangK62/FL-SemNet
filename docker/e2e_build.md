@@ -95,3 +95,38 @@ Log at the UE client, you should see logs similar to:
 $ sudo docker build --target ran-build --tag e2e-build:latest --file docker/Dockerfile.e2e-build.ubuntu20 .`
 ````
 
+
+## 📶 Running server and client on different container
+This section shows how to run the NR UE on both the server and client sides in different docker container.
+
+### 1. start container
+$ docker-compose -f docker/e2e_build_compose.yaml up -d
+
+### 1. at UE server
+````bash
+$ docker exec -ti server bash
+$ RFSIMULATOR=server ./cmake_targets/ran_build/build/nr-uesoftmodem --rfsim -O targets/PROJECTS/NR-SIDELINK/CONF/sl_sync_ref.conf --sl-mode 2 --sa --sync-ref > server.log 2>&1 &
+````
+
+### 2. at UE client-01
+````bash
+$ docker exec -ti client-01 bash
+$ RFSIMULATOR=172.28.0.2 ./cmake_targets/ran_build/build/nr-uesoftmodem --rfsim --sl-mode 2 --sa -O targets/PROJECTS/NR-SIDELINK/CONF/sl_ue1.conf > client.log 2>&1 &
+````
+### 3. ping between server and client use oai_tun
+ping from server to client-01
+````bash
+$ ping 10.0.0.2
+
+PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.
+64 bytes from 10.0.0.2: icmp_seq=1 ttl=64 time=10.7 ms
+64 bytes from 10.0.0.2: icmp_seq=2 ttl=64 time=9.78 ms
+64 bytes from 10.0.0.2: icmp_seq=3 ttl=64 time=10.1 ms
+64 bytes from 10.0.0.2: icmp_seq=4 ttl=64 time=6.80 ms
+64 bytes from 10.0.0.2: icmp_seq=5 ttl=64 time=11.2 ms
+64 bytes from 10.0.0.2: icmp_seq=6 ttl=64 time=9.64 ms
+64 bytes from 10.0.0.2: icmp_seq=7 ttl=64 time=11.2 ms
+64 bytes from 10.0.0.2: icmp_seq=8 ttl=64 time=9.37 ms
+````
+
+

@@ -25,11 +25,22 @@
 #
 #---------------------------------------------------------------------
 
-FROM ran-base:latest as e2e-build
+FROM ran-base:latest AS e2e-build
 
-RUN rm -Rf /oai-ran
-WORKDIR /oai-ran
+#RUN rm -Rf /oai-ran
+WORKDIR /oai-ran/openairinterface5g
 COPY . .
+
+# build all targets so final targets can be created afterwards
+#RUN /bin/sh oaienv && \
+#    cd cmake_targets && \
+#    mkdir -p log && \
+#    ./build_oai --eNB --gNB --RU --UE --nrUE --ninja --build-lib "telnetsrv enbscope uescope nrscope nrqtscope" -w USRP -t Ethernet --verbose-ci --noavx512 -c --cmake-opt -DCMAKE_C_FLAGS=-Werror --cmake-opt -DCMAKE_CXX_FLAGS=-Werror
+
+#RUN /bin/sh oaienv && \
+#    cd cmake_targets && \
+#    mkdir -p log && \
+#    ./build_oai -I --install-optional-packages --nrUE -w SIMU --build-lib "telnetsrv"
 
 # build all targets so final targets can be created afterwards
 RUN /bin/sh oaienv && \
