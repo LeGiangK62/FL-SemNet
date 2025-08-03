@@ -128,7 +128,9 @@ void nr_init_pssch_dmrs_oneshot(NR_DL_FRAME_PARMS *fp,
 
   int reset = 1;
   x2 = ((1U << 17) * (fp->symbols_per_slot*slot + symb + 1) * ((N_id << 1) + 1) + (N_id << 1) );
+  x2 = x2 & 0x7FFFFFFF;
   LOG_D(PHY,"DMRS slot %d, symb %d x2 %x\n", slot, symb, x2);
+  
   for (n=0; n<pusch_dmrs_init_length; n++) {
         pssch_dmrs[n] = lte_gold_generic(&x1, &x2, reset);
         reset = 0;

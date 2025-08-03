@@ -630,8 +630,8 @@ void init_symbol_rotation(NR_DL_FRAME_PARMS *fp) {
       poff = 2 * M_PI * (tl + (Ncp * Tc)) * f0;
       exp_re = 1.0;//cos(poff);
       exp_im = 0.0;//sin(-poff);
-      symbol_rotation[l].r = (int16_t)floor(exp_re * 32767);
-      symbol_rotation[l].i = (int16_t)floor(exp_im * 32767);
+      symbol_rotation[l].r = (int16_t)round(exp_re * 32767);
+      symbol_rotation[l].i = (int16_t)round(exp_im * 32767);
 
       LOG_I(PHY, "Symbol rotation %d/%d => tl %f (%d,%d) (%f)\n",
         l,

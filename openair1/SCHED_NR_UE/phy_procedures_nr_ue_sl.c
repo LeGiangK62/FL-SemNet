@@ -55,10 +55,13 @@ int nr_slsch_procedures(PHY_VARS_NR_UE *ue, int frame_rx, int slot_rx, int SLSCH
 
   uint8_t  freq_density = 0;
   uint8_t  nr_of_rbs = 0;
+  uint8_t nr_rbs_w_csi_rs = 0;
   if (is_csi_rs_slot) {
     freq_density = ue->csirs_vars[0]->csirs_config_pdu.freq_density;
     nr_of_rbs = ue->csirs_vars[0]->csirs_config_pdu.nr_of_rbs;
     AssertFatal((freq_density == 1) || (nr_of_rbs > 0), "CSI-RS parameters are not properly configured\n");
+
+    nr_rbs_w_csi_rs = nr_of_rbs / freq_density;
   }
   int harq_pid = slsch_pdu->harq_pid;
   uint16_t nb_re_dmrs;
@@ -84,7 +87,7 @@ int nr_slsch_procedures(PHY_VARS_NR_UE *ue, int frame_rx, int slot_rx, int SLSCH
                               pssch_pdu->targetCodeRate,
                               0);
 
-  uint8_t nr_rbs_w_csi_rs = nr_of_rbs / freq_density;
+  
   uint8_t subcarriers_used = get_nrUE_params()->nb_antennas_tx > 2 ? 2 : get_nrUE_params()->nb_antennas_tx;
   int num_CSI_REs = is_csi_rs_slot ? nr_rbs_w_csi_rs * subcarriers_used : 0;
   uint16_t sci1_re = pssch_pdu->pscch_numsym * pssch_pdu->pscch_numrbs * NR_NB_SC_PER_RB;
@@ -639,6 +642,8 @@ bool phy_procedures_nrUE_SL_TX(PHY_VARS_NR_UE *ue,
                                   fp->nb_antennas_tx,
                                   txdataF,
                                   link_type_pc5);
+                                  
+    LOG_M("ofdm_tx.txt", "", (void *)ue->common_vars.txDataSl[0], fp->samples_per_frame, 1, 1);
   }
   LOG_D(NR_PHY, "****** end Sidelink TX-Chain for AbsSubframe %d.%d ******\n",
         frame_tx, slot_tx);

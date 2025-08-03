@@ -154,7 +154,7 @@ void nr_pusch_codeword_scrambling(uint8_t *in,
   if (uci_on_pusch)
     nr_pusch_codeword_scrambling_uci(in, size, Nid, n_RNTI, out);
   else
-    nr_codeword_scrambling(in, size, 0, Nid, n_RNTI, out);
+    nr_codeword_scrambling(in, size, 0, n_RNTI, Nid, out);
 }
 
 int dmrs_pscch_mask[2] = {7,15} ;
@@ -235,7 +235,7 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
                                                                 pscch_pssch_pdu->pscch_numrbs,
                                                                 pscch_pssch_pdu->l_subch,
                                                                 pscch_pssch_pdu->subchannel_size,
-                                                                1,
+                                                                pscch_pssch_pdu->mcs,
                                                                 pscch_pssch_pdu->mcs_table);
 #ifdef DEBUG_ULSCH_PROCEDURES
   if (is_pc5) LOG_I(NR_PHY,"dmrs_symbol_position %x, pscch_numsym %d\n", pscch_pssch_pdu->dmrs_symbol_position, pscch_pssch_pdu->pscch_numsym);
@@ -294,6 +294,8 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
   if (is_pc5)
     memset(scrambled_output_sci, 0, ((Gsci2 >> 5) + 1)*sizeof(uint32_t));
 
+  LOG_M("tb_data.txt", "", (void *)harq_process_ue->f, 3720, 1, 4);
+
 #ifdef DEBUG_PUSCH
   for (int i = 0; i < (Gsci2 >> 5) + 1;i++)
     LOG_I(NR_PHY, "sci2_encoded[%d] %x\n", i, sci2_encoded_output[i]); 
@@ -318,7 +320,9 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
     nr_pusch_codeword_scrambling_sci_2layer(sci2_encoded_output,
                                             Gsci2,
                                             phy_data->pscch_Nid,
-                                            scrambled_output_sci);                                          
+                                            scrambled_output_sci);
+                                            
+  LOG_M("scambled_data.txt", "", (void *)harq_process_ue->f, 3720, 1, 4);
   /////////////
   //////////////////////////////////////////////////////////////////////////
 
@@ -326,7 +330,7 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
   ///////////
 
   int max_num_re = Nl * number_of_symbols * nb_rb * NR_NB_SC_PER_RB;
-  int32_t d_mod[max_num_re] __attribute__ ((aligned(16)));
+  c16_t d_mod[max_num_re] __attribute__ ((aligned(16)));
 
   if (Gsci2 > 0) {
     nr_modulation(scrambled_output_sci, // assume one codeword for the moment
@@ -337,13 +341,13 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
     for (int i = 0; i < Gsci2; i += 2)
       LOG_I(NR_PHY,"SCI2 RE %d/%d: (%d,%d)\n", i/2, Gsci2/2, ((int16_t*)d_mod)[i], ((int16_t*)d_mod)[i +1 ]);
 #endif
-    int32_t d_mod2[max_num_re] __attribute__ ((aligned(16)));
+    c16_t d_mod2[max_num_re] __attribute__ ((aligned(16)));
     nr_modulation(scrambled_output, // assume one codeword for the moment
                   available_bits,
                   mod_order,
                   (int16_t *)d_mod2);
     LOG_D(NR_PHY,"SCI bits %d (sci2_re %d), PSSCH bits %d (PSCCH RE %d), max_re %d\n", Gsci2, sci2_re, available_bits, available_bits / mod_order, max_num_re);
-    memcpy(d_mod + sci2_re, d_mod2, available_bits * sizeof(int32_t) / mod_order);
+    memcpy(d_mod + sci2_re, d_mod2, available_bits * sizeof(c16_t) / mod_order);
   }
   else
     nr_modulation(scrambled_output, // assume one codeword for the moment
@@ -504,8 +508,13 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
       uint16_t dmrs_idx = 0, ptrs_idx = 0;
       int16_t csi_rs_rb = 0;
       int is_pscch_sym = 0;
+      
       if (is_pc5 && l < (start_symbol + pscch_pssch_pdu->pscch_numsym)) { 
-        is_pscch_sym = 1; 
+        is_pscch_sym = 1;
+
+        if (pscch_pssch_pdu->pscch_numrbs == nb_rb) {
+          continue; // bypass current symbol
+        }
       }
 
       if (csi_params && l == csi_params->symb_l0) {
@@ -670,6 +679,10 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
       int is_pscch_sym = 0;
       if (is_pc5 && l < (start_symbol + pscch_pssch_pdu->pscch_numsym)) { 
         is_pscch_sym = 1; 
+
+        if (pscch_pssch_pdu->pscch_numrbs == nb_rb) {
+          continue; // bypass current symbol
+        }
       }
 
       for (int rb=0; rb<nb_rb; rb++) {
@@ -761,6 +774,8 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
   } // port loop
 
   harq_process_ue->status = SCH_IDLE;
+
+  LOG_M("ofdm_grid.txt", "", (void *)txdataF[0], frame_parms->samples_per_slot_wCP, 1, 1);
 
   for (int nl = 0; nl < Nl; nl++) {
     free_and_zero(tx_layers[nl]);
