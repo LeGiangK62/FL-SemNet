@@ -272,8 +272,8 @@ int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
                     UE_nr_rxtx_proc_t *proc,
                     int pscch_flag,
                     int32_t pdcch_est_size,
-                    int32_t pdcch_dl_ch_estimates[][pdcch_est_size],
-                    int16_t *pdcch_e_rx,
+                    c16_t pdcch_dl_ch_estimates[][pdcch_est_size],
+                    c16_t *pdcch_e_rx,
                     fapi_nr_dl_config_dci_dl_pdu_rel15_t *rel15,
                     c16_t rxdataF[][frame_parms->samples_per_slot_wCP]);
 
@@ -365,7 +365,7 @@ void nr_sl_rf_card_config_freq(PHY_VARS_NR_UE *ue,
                                openair0_config_t *openair0_cfg,
                                int freq_offset);
 
-void nr_pdcch_unscrambling(int16_t *z,
+void nr_pdcch_unscrambling(c16_t *z,
                            uint16_t scrambling_RNTI,
                            uint32_t length,
                            uint16_t pdcch_DMRS_scrambling_id,
@@ -374,7 +374,7 @@ void nr_pdcch_unscrambling(int16_t *z,
 uint8_t nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
                                   UE_nr_rxtx_proc_t *proc,
                                   int pscch_flag,
-                                  int16_t *pdcch_e_rx,
+                                  c16_t *pdcch_e_rx,
                                   void *ind,
                                   fapi_nr_dl_config_dci_dl_pdu_rel15_t *rel15,
                                   int16_t *rsrp_dBm);

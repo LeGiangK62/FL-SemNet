@@ -56,7 +56,7 @@ void nr_fill_sl_indication(nr_sidelink_indication_t *sl_ind,
   }
 }
 
-void nr_pdcch_unscrambling(int16_t *e_rx,
+void nr_pdcch_unscrambling(c16_t *e_rx,
                            uint16_t scrambling_RNTI,
                            uint32_t length,
                            uint16_t pdcch_DMRS_scrambling_id,
@@ -70,10 +70,11 @@ void nr_pdcch_unscrambling(int16_t *e_rx,
   reset = 1;
   // x1 is set in first call to lte_gold_generic
   n_id = pdcch_DMRS_scrambling_id;
-  x2 = sci_flag == 0 ? ((rnti<<16) + n_id) : ((n_id<<15) + 1010); //mod 2^31 is implicit //this is c_init in 38.211 v15.1.0 Section 7.3.2.3
+  x2 = sci_flag == 0 ? ((rnti<<16) + n_id) : (n_id << 15) + rnti; //mod 2^31 is implicit //this is c_init in 38.211 v15.1.0 Section 7.3.2.3
 
   LOG_D(PHY,"PDCCH Unscrambling x2 %x : scrambling_RNTI %x\n", x2, rnti);
 
+  int16_t *ptr = &e_rx[0].r;
   for (i = 0; i < length; i++) {
     if ((i & 0x1f) == 0) {
       s = lte_gold_generic(&x1, &x2, reset);
@@ -81,9 +82,9 @@ void nr_pdcch_unscrambling(int16_t *e_rx,
     }
 
     if (((s >> (i % 32)) & 1) == 1)
-      z2[i] = -e_rx[i];
+      z2[i] = -ptr[i];
     else
-      z2[i]=e_rx[i];
+      z2[i] = ptr[i];
   }
 }
 
@@ -152,7 +153,7 @@ void nr_postDecode_slsch(PHY_VARS_NR_UE *UE, notifiedFIFO_elt_t *req,UE_nr_rxtx_
   sl_nr_rx_config_pssch_pdu_t *slsch_pdu = &phy_data->nr_sl_pssch_pdu;//UE->slsch[rdata->ulsch_id].harq_process->slsch_pdu;
   bool decodeSuccess = (rdata->decodeIterations <= rdata->decoderParms.numMaxIter);
   slsch_harq->processedSegments++;
-  LOG_D(NR_PHY,
+  LOG_I(NR_PHY,
         "processing result of segment: %d, processed %d/%d\n",
         rdata->segment_r,
         slsch_harq->processedSegments,
@@ -161,7 +162,7 @@ void nr_postDecode_slsch(PHY_VARS_NR_UE *UE, notifiedFIFO_elt_t *req,UE_nr_rxtx_
     memcpy(slsch_harq->b + rdata->offset, slsch_harq->c[r], rdata->Kr_bytes - (slsch_harq->F >> 3) - ((slsch_harq->C > 1) ? 3 : 0));
 
   } else {
-    LOG_D(NR_PHY, "ULSCH %d in error\n", rdata->ulsch_id);
+    LOG_I(NR_PHY, "ULSCH %d in error\n", rdata->ulsch_id);
   }
 
   //int dumpsig=0;
@@ -171,7 +172,7 @@ void nr_postDecode_slsch(PHY_VARS_NR_UE *UE, notifiedFIFO_elt_t *req,UE_nr_rxtx_
     nr_sidelink_indication_t sl_indication;
     slsch_status_t slsch_status;
     if (!check_abort(&slsch_harq->abort_decode) && !UE->pssch_vars[rdata->ulsch_id].DTX) {
-      LOG_D(NR_PHY,
+      LOG_I(NR_PHY,
             "[UE] SLSCH %d: Setting ACK for SFN/SF %d.%d (pid %d, ndi %d, status %d, round %d, TBS %d, Max interation "
             "(all seg) %d)\n",
             rdata->ulsch_id,
@@ -185,7 +186,7 @@ void nr_postDecode_slsch(PHY_VARS_NR_UE *UE, notifiedFIFO_elt_t *req,UE_nr_rxtx_
             rdata->decodeIterations);
       slsch->active = false;
       slsch_harq->round = 0;
-      LOG_D(NR_PHY, "%4d.%2d SLSCH received ok \n", proc->frame_rx, proc->nr_slot_rx);
+      LOG_I(NR_PHY, "%4d.%2d SLSCH received ok \n", proc->frame_rx, proc->nr_slot_rx);
       slsch_status.rdata = rdata;
       slsch_status.rxok = true;
       //dumpsig=1;
@@ -206,7 +207,7 @@ void nr_postDecode_slsch(PHY_VARS_NR_UE *UE, notifiedFIFO_elt_t *req,UE_nr_rxtx_
             slsch_harq->TBS,
             r);
       slsch->handled = 1;
-      LOG_D(NR_PHY, "%4d.%2d SLSCH %d in error\n", proc->frame_rx, proc->nr_slot_rx, rdata->ulsch_id);
+      LOG_I(NR_PHY, "%4d.%2d SLSCH %d in error\n", proc->frame_rx, proc->nr_slot_rx, rdata->ulsch_id);
       slsch_status.rdata = rdata;
       slsch_status.rxok = false;
       //      dumpsig=1;

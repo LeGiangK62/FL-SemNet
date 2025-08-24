@@ -24,6 +24,7 @@
 
 
 #include "PHY/defs_nr_UE.h"
+#include "PHY/NR_UE_ESTIMATION/nr_sl_channel_estimation.h"
 //#include "PHY/defs_gNB.h"
 /** @addtogroup _PHY_PARAMETER_ESTIMATION_BLOCKS_
  * @{
@@ -59,7 +60,7 @@ void nr_pdcch_channel_estimation(PHY_VARS_NR_UE *ue,
                                  uint16_t first_carrier_offset,
                                  uint16_t BWPStart,
                                  int32_t pdcch_est_size,
-                                 int32_t pdcch_dl_ch_estimates[][pdcch_est_size],
+                                 c16_t pdcch_dl_ch_estimates[][pdcch_est_size],
                                  c16_t rxdataF[][frame_parms->samples_per_slot_wCP],
                                  int16_t* rsrp_dBm,
                                  nr_intf_type_t intf_type);

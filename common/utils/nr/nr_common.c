@@ -821,7 +821,7 @@ int get_NREsci2_2(const int sci2_alpha,
   AssertFatal(sci2_beta_offset < MAX_EL_213_9_3_2, "illegal sci2_beta_offset %d\n",sci2_beta_offset);
   float beta_offset_sci2 = tab38_213_9_3_2[sci2_beta_offset];
 
-  uint32_t R10240 = get_softmodem_params()->sl_mode ? nr_get_code_rate_ul(1, mcs_table_index) : target_coderate;
+  uint32_t R10240 = target_coderate;
   uint32_t tmp  = (uint32_t)ceil((Osci2 + 24)*beta_offset_sci2/((float)R10240/5120));
   float tmp2 = 12.0*pssch_numsym;
   int N_REsci1  = 12*pscch_numrbs*pscch_numsym;

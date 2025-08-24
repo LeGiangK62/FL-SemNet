@@ -402,6 +402,12 @@ static void sl_ue_free(PHY_VARS_NR_UE *UE) {
     free_and_zero(UE->SL_UE_PHY_PARAMS.init_params.sl_pss_for_correlation[1]);
     free_and_zero(UE->SL_UE_PHY_PARAMS.init_params.sl_pss_for_correlation);
   }
+  if (UE->tx_fft_interface)
+    free_nr_fft_interface(UE->tx_fft_interface);
+  if (UE->rx_fft_interface)
+    free_nr_fft_interface(UE->rx_fft_interface);
+  if (UE->rx_ifft_interface)
+    free_nr_fft_interface(UE->rx_ifft_interface);
 }
 
 void term_nr_ue_signal(PHY_VARS_NR_UE *ue, int nb_connected_gNB)
@@ -1009,6 +1015,13 @@ void sl_ue_phy_init(PHY_VARS_NR_UE *UE) {
   // Generate PSS time domain samples used for correlation during SLSS reception.
   sl_generate_pss_ifft_samples(&UE->SL_UE_PHY_PARAMS, &UE->SL_UE_PHY_PARAMS.init_params);
 
+  // Init FFTW interface
+  UE->tx_fft_interface = (nr_fft_interface_type*) malloc(sizeof(nr_fft_interface_type));
+  UE->rx_fft_interface = (nr_fft_interface_type*) malloc(sizeof(nr_fft_interface_type));
+  UE->rx_ifft_interface = (nr_fft_interface_type*) malloc(sizeof(nr_fft_interface_type));
+  init_nr_fft_interface(UE->tx_fft_interface, sl_fp, FFTW_BACKWARD);
+  init_nr_fft_interface(UE->rx_ifft_interface, sl_fp, FFTW_BACKWARD);
+  init_nr_fft_interface(UE->rx_fft_interface, sl_fp, FFTW_FORWARD);
 
   UE->max_nb_slsch = NR_SLSCH_RX_MAX;
   UE->slsch = (NR_gNB_ULSCH_t *)malloc16(UE->max_nb_slsch * sizeof(NR_gNB_ULSCH_t));

@@ -374,4 +374,296 @@ void apply_nr_rotation_TX(const NR_DL_FRAME_PARMS *fp,
     }
   }
 }
-                       
+
+#define DEFAULT_FRACTION_SIZE 15
+
+void c16_to_fftw_avx(
+  const c16_t *input, 
+  fftw_complex *output, 
+  int N, 
+  uint8_t fraction_size
+) {
+  const __m256d scale = _mm256_set1_pd(1.0 / (1 << fraction_size));
+
+  for (int i = 0; i < N - 3; i += 4) {
+    // Load 8 int16_t (4 complex numbers)
+    __m128i vec = _mm_loadu_si128((const __m128i*)&input[i]);
+
+    // Sign-extend 8 int16_t to 8 int32_t
+    __m256i vec_i32 = _mm256_cvtepi16_epi32(vec);
+
+    // Split into lower and upper halves (4 components each)
+    __m128i lo_i32 = _mm256_castsi256_si128(vec_i32);
+    __m128i hi_i32 = _mm256_extracti128_si256(vec_i32, 1);
+
+    // Convert to doubles and scale
+    __m256d lo_f64 = _mm256_mul_pd(_mm256_cvtepi32_pd(lo_i32), scale);
+    __m256d hi_f64 = _mm256_mul_pd(_mm256_cvtepi32_pd(hi_i32), scale);
+
+    // Direct store in FFTW-compatible layout
+    _mm256_storeu_pd(&output[i][0], lo_f64);    // Stores elements i and i+1
+    _mm256_storeu_pd(&output[i+2][0], hi_f64);  // Stores elements i+2 and i+3
+  }
+}
+
+void fftw_to_c16_avx(
+  const fftw_complex *input, 
+  c16_t *output, 
+  int N, 
+  uint8_t fraction_size
+) {
+  const __m256d scale = _mm256_set1_pd(1U << fraction_size);
+
+  for (int i = 0; i < N - 3; i += 4) {
+    // Load 4 complex numbers (8 doubles: 4 real, 4 imaginary)
+    __m256d vec0 = _mm256_loadu_pd((const double*)&input[i]);     // re0, im0, re1, im1
+    __m256d vec1 = _mm256_loadu_pd((const double*)&input[i + 2]); // re2, im2, re3, im3
+
+    // Extract real and imaginary parts
+    // vec0: re0, im0, re1, im1
+    // vec1: re2, im2, re3, im3
+    __m256d real_d = _mm256_permute4x64_pd(_mm256_shuffle_pd(vec0, vec1, 0x0), 0xD8); // re0, re1, re2, re3
+    __m256d imag_d = _mm256_permute4x64_pd(_mm256_shuffle_pd(vec0, vec1, 0xF), 0xD8); // im0, im1, im2, im3
+
+    // Scale and convert to int32_t
+    __m256d scaled_real = _mm256_mul_pd(real_d, scale);
+    __m256d scaled_imag = _mm256_mul_pd(imag_d, scale);
+
+    __m128i real_i32 = _mm256_cvtpd_epi32(scaled_real); // 4x int32_t
+    __m128i imag_i32 = _mm256_cvtpd_epi32(scaled_imag); // 4x int32_t
+
+    // Interleave real and imaginary parts
+    __m128i lo = _mm_unpacklo_epi32(real_i32, imag_i32); // re0, im0, re1, im1
+    __m128i hi = _mm_unpackhi_epi32(real_i32, imag_i32); // re2, im2, re3, im3
+
+    // Pack to 16-bit integers
+    __m128i packed = _mm_packs_epi32(lo, hi); // re0, im0, re1, im1, re2, im2, re3, im3
+
+    // Store results
+    _mm_storeu_si128((__m128i*)&output[i], packed);
+  }
+}
+
+void c16_to_fftw(const c16_t *input, fftw_complex *output, int N) {
+  for (uint16_t i = 0; i != N; i++) {
+    output[i][0] = (double)(input[i].r) * (1.0 / (1 << DEFAULT_FRACTION_SIZE)); // real part
+    output[i][1] = (double)(input[i].i) * (1.0 / (1 << DEFAULT_FRACTION_SIZE)); // imag part
+  }
+}
+
+void fftw_to_c16(const fftw_complex *input, c16_t *output, int N) {
+  for (int i = 0; i < N; i++) { // Use "int" for loop index
+    // Scale and clamp to 16-bit range
+    double real = input[i][0] * (1 << DEFAULT_FRACTION_SIZE);
+    double imag = input[i][1] * (1 << DEFAULT_FRACTION_SIZE);
+    
+    output[i].r = (int16_t)round(fmax(fmin(real, INT16_MAX), INT16_MIN));
+    output[i].i = (int16_t)round(fmax(fmin(imag, INT16_MAX), INT16_MIN));
+  }
+}
+
+void init_nr_fft_interface(
+	nr_fft_interface_type *interface, 
+	const NR_DL_FRAME_PARMS *params, 
+	int direction
+) {
+    interface->direction = direction;
+    interface->fft_size = params->ofdm_symbol_size;
+    interface->source_data = (fftw_complex*) fftw_malloc(interface->fft_size * sizeof(fftw_complex));
+    interface->sink_data = (fftw_complex*) fftw_malloc(interface->fft_size * sizeof(fftw_complex));
+    interface->plan = (fftw_plan*) malloc(sizeof(fftw_plan));
+
+    *(interface->plan) = fftw_plan_dft_1d(
+      interface->fft_size,
+      interface->source_data,
+      interface->sink_data,
+      interface->direction,
+      FFTW_ESTIMATE
+    );
+}
+
+void free_nr_fft_interface(nr_fft_interface_type *interface) {
+	fftw_destroy_plan(*(interface->plan));
+  free(interface->plan);
+
+	fftw_free(interface->source_data);
+	fftw_free(interface->sink_data);
+}
+
+int nr_fft_core(
+  nr_fft_interface_type* nr_fft_interface,
+  const uint16_t symbol_count,
+  const uint16_t cyclic_prefix_count,
+  const uint16_t symbol_offset,
+  const uint8_t time_domain_fraction,
+  const uint8_t frequency_domain_fraction,
+  const c16_t *input,
+  c16_t *output
+) {
+  // Initialize FFTW threads
+  // fftw_init_threads();
+  // fftw_plan_with_nthreads(2);
+  uint16_t fft_size = nr_fft_interface->fft_size;
+  int direction = nr_fft_interface->direction;
+
+  if (direction != FFTW_FORWARD && direction != FFTW_BACKWARD) {
+    LOG_E(PHY, "Invalid FFT direction (%d).\n", direction);
+    return -1;
+  }
+  
+	// fftw_complex *source_data = (fftw_complex*) fftw_malloc(fft_size * sizeof(fftw_complex));
+	// fftw_complex *sink_data = (fftw_complex*) fftw_malloc(fft_size * sizeof(fftw_complex));
+
+	// fftw_plan plan = fftw_plan_dft_1d(
+	// 	fft_size, 
+	// 	source_data,
+	// 	sink_data,
+	// 	direction, // Direction: FFTW_FORWARD or FFTW_BACKWARD
+	// 	FFTW_MEASURE // Planning flag (FFTW_ESTIMATE or FFTW_MEASURE)
+	// );
+  
+  const c16_t *input_ptr;
+  c16_t *output_ptr;
+
+  uint8_t forward_fraction = (direction == FFTW_BACKWARD) ? 
+    frequency_domain_fraction: time_domain_fraction;
+
+  uint8_t backward_fraction = (direction == FFTW_BACKWARD) ? 
+    (time_domain_fraction - log2(fft_size)): frequency_domain_fraction;
+
+  #pragma omp parallel for
+  for (uint32_t i = 0; i != symbol_count; i++) {
+    if (direction == FFTW_BACKWARD) { // modulation
+      input_ptr = (input + i * fft_size); // grid
+
+      output_ptr = (
+        output + 
+        (i * fft_size) + 
+        ((i + 1) * cyclic_prefix_count)
+      );
+    } else { // demodulation
+      input_ptr = ( // waveform
+        input + cyclic_prefix_count + 
+        i * (fft_size + cyclic_prefix_count)
+      );
+
+      // CP compensation
+      memcpy(
+        (void *)(input_ptr + fft_size - symbol_offset), 
+        (void *)(input_ptr - symbol_offset), 
+        symbol_offset * sizeof(c16_t)
+      );
+
+      output_ptr = (output + i * fft_size);
+    }
+
+    c16_to_fftw_avx(
+      input_ptr,
+      nr_fft_interface->source_data,
+      fft_size,
+      forward_fraction
+    );
+
+    // uint64_t start = rdtsc_oai();
+    // FFT
+    fftw_execute(*(nr_fft_interface->plan));
+
+    // uint64_t end = rdtsc_oai();
+    // printf("Time elapsed: %f seconds\n", (double)(end - start) / (2.59e9));    
+    
+    fftw_to_c16_avx(
+      nr_fft_interface->sink_data,
+      output_ptr,
+      fft_size,
+      backward_fraction
+    );
+    
+    // CP insert
+    if (direction == FFTW_BACKWARD) {
+      memcpy(
+        (void *)(output_ptr - cyclic_prefix_count), 
+        (void *)(output_ptr + fft_size - cyclic_prefix_count), 
+        cyclic_prefix_count * sizeof(c16_t)
+      );
+    }
+  }
+  
+  // fftw_destroy_plan(plan);
+	// fftw_free(source_data);
+	// fftw_free(sink_data);
+  // fftw_cleanup_threads();
+
+  return 0;
+}
+
+void nr_ofdm_modulation(
+  const NR_DL_FRAME_PARMS *carrier_config,
+  nr_fft_interface_type *nr_fft_interface,
+  const uint8_t time_domain_fraction,
+  const uint8_t frequency_domain_fraction,
+  const c16_t *input,
+  c16_t *output
+) {
+  uint16_t fft_size = carrier_config->ofdm_symbol_size;
+
+  nr_fft_core(
+    nr_fft_interface,
+    1,
+    carrier_config->nb_prefix_samples0,
+    0,
+    time_domain_fraction,
+    frequency_domain_fraction,
+    input,
+    output
+  );
+
+  nr_fft_core(
+    nr_fft_interface,
+    carrier_config->symbols_per_slot - 1,
+    carrier_config->nb_prefix_samples,
+    0,
+    time_domain_fraction,
+    frequency_domain_fraction,
+    input + fft_size,
+    output + fft_size + carrier_config->nb_prefix_samples0
+  );
+}
+
+void nr_ofdm_demodulation(
+  const NR_DL_FRAME_PARMS *carrier_config,
+  nr_fft_interface_type *nr_fft_interface,
+  const uint8_t time_domain_fraction,
+  const uint8_t frequency_domain_fraction,
+  const c16_t *input,
+  c16_t *output
+) {
+  uint16_t fft_size = carrier_config->ofdm_symbol_size;
+
+  uint16_t first_symbol_offset = 
+    (carrier_config->nb_prefix_samples0 / carrier_config->ofdm_offset_divisor);
+
+  uint16_t normal_symbol_offset = 
+    (carrier_config->nb_prefix_samples / carrier_config->ofdm_offset_divisor);
+
+  nr_fft_core(
+    nr_fft_interface,
+    1,
+    carrier_config->nb_prefix_samples0,
+    first_symbol_offset,
+    time_domain_fraction,
+    frequency_domain_fraction,
+    input,
+    output
+  );
+
+  nr_fft_core(
+    nr_fft_interface,
+    carrier_config->symbols_per_slot - 1,
+    carrier_config->nb_prefix_samples,
+    normal_symbol_offset,
+    time_domain_fraction,
+    frequency_domain_fraction,
+    input + fft_size + carrier_config->nb_prefix_samples0,
+    output + fft_size
+  );
+}

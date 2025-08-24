@@ -1047,7 +1047,7 @@ void nr_pdcch_channel_estimation(PHY_VARS_NR_UE *ue,
                                  uint16_t first_carrier_offset,
                                  uint16_t BWPStart,
                                  int32_t pdcch_est_size,
-                                 int32_t pdcch_dl_ch_estimates[][pdcch_est_size],
+                                 c16_t pdcch_dl_ch_estimates[][pdcch_est_size],
                                  c16_t rxdataF[][frame_parms->samples_per_slot_wCP],
                                  int16_t *rsrp_dBm,
                                  nr_intf_type_t intf_type)
@@ -1110,7 +1110,7 @@ void nr_pdcch_channel_estimation(PHY_VARS_NR_UE *ue,
   if (pscch_flag ==0) 
     nr_pdcch_dmrs_rx(ue,Ns,ue->nr_gold_pdcch[gNB_id][Ns][symbol], &pilot[0],2000,(nb_rb_coreset+dmrs_ref));
   else 
-    nr_pdcch_dmrs_rx(ue,Ns,ue->nr_gold_pscch[Ns][symbol], &pilot[0],2000,(nb_rb_coreset+dmrs_ref));
+    nr_pdcch_dmrs_rx(ue,Ns,ue->nr_gold_pscch[Ns][symbol], (c16_t *)pilot,2000,(nb_rb_coreset+dmrs_ref));
 
   for (aarx = 0; aarx < frame_parms->nb_antennas_rx; aarx++) {
 

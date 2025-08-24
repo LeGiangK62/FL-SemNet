@@ -251,7 +251,6 @@ int nr_pusch_channel_estimation(PHY_VARS_gNB *gNB,
         }
         pilot_cnt += 2;
       }
-
       freq2time(symbolSize, (int16_t *)ul_ls_est, (int16_t *)pusch_vars->ul_ch_estimates_time[aarx]);
 
       nr_est_timing_advance_pusch(fp, pusch_vars->ul_ch_estimates_time[aarx], delay);

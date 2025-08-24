@@ -59,8 +59,8 @@ int nr_pbch_dmrs_rx(int dmrss,
  */
 int nr_pdcch_dmrs_rx(PHY_VARS_NR_UE *ue,
                      unsigned int Ns,
-                     unsigned int *nr_gold_pdcch,
-                     int32_t *output,
+                     const unsigned int *nr_gold_pdcch,
+                     c16_t *output,
                      unsigned short p,
                      unsigned short nb_rb_corset);
 

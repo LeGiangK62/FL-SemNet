@@ -227,16 +227,19 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
 
   /////////////////////////ULSCH coding/////////////////////////
   ///////////
-  int sci2_re = !is_pc5 ? 0 : get_NREsci2(pscch_pssch_pdu->sci2_alpha_times_100,
-                                                                pscch_pssch_pdu->sci2_payload_len,
-                                                                pscch_pssch_pdu->sci2_beta_offset,
-                                                                pscch_pssch_pdu->pssch_numsym,
-                                                                pscch_pssch_pdu->pscch_numsym,
-                                                                pscch_pssch_pdu->pscch_numrbs,
-                                                                pscch_pssch_pdu->l_subch,
-                                                                pscch_pssch_pdu->subchannel_size,
-                                                                pscch_pssch_pdu->mcs,
-                                                                pscch_pssch_pdu->mcs_table);
+  int sci2_re = !is_pc5 ? 0 : get_NREsci2(
+    pscch_pssch_pdu->sci2_alpha_times_100,
+    pscch_pssch_pdu->sci2_payload_len,
+    pscch_pssch_pdu->sci2_beta_offset,
+    pscch_pssch_pdu->pssch_numsym,
+    pscch_pssch_pdu->pscch_numsym,
+    pscch_pssch_pdu->pscch_numrbs,
+    pscch_pssch_pdu->l_subch,
+    pscch_pssch_pdu->subchannel_size,
+    pscch_pssch_pdu->mcs,
+    pscch_pssch_pdu->mcs_table
+  );
+  
 #ifdef DEBUG_ULSCH_PROCEDURES
   if (is_pc5) LOG_I(NR_PHY,"dmrs_symbol_position %x, pscch_numsym %d\n", pscch_pssch_pdu->dmrs_symbol_position, pscch_pssch_pdu->pscch_numsym);
 #endif
@@ -609,8 +612,8 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
             ((int16_t*)tx_precoding[nl])[(sample_offsetF)<<1] = (Wt[l_prime[0]]*Wf[k_prime]*AMP*dmrs_seq[2*dmrs_idx]) >> 15;
             ((int16_t*)tx_precoding[nl])[((sample_offsetF)<<1) + 1] = (Wt[l_prime[0]]*Wf[k_prime]*AMP*dmrs_seq[(2*dmrs_idx) + 1]) >> 15;
           } else {
-            ((int16_t*)tx_precoding[nl])[(sample_offsetF)<<1] = (Wt[l_prime[0]]*Wf[k_prime]*AMP*mod_dmrs[dmrs_idx<<1]) >> 15;
-            ((int16_t*)tx_precoding[nl])[((sample_offsetF)<<1) + 1] = (Wt[l_prime[0]]*Wf[k_prime]*AMP*mod_dmrs[(dmrs_idx<<1) + 1]) >> 15;
+            ((int16_t*)tx_precoding[nl])[(sample_offsetF)<<1] = (Wt[l_prime[0]]*Wf[k_prime]*mod_dmrs[dmrs_idx<<1]);
+            ((int16_t*)tx_precoding[nl])[((sample_offsetF)<<1) + 1] = (Wt[l_prime[0]]*Wf[k_prime]*mod_dmrs[(dmrs_idx<<1) + 1]);
           }
 
 #ifdef DEBUG_PUSCH_MAPPING

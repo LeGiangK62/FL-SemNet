@@ -148,7 +148,7 @@ int write_file_matlab(const char *fname,
     return(0);	
   }
 
-  if ((format != 10 && format !=11  && format != 12 && format != 13 && format != 14 && format != 1 && format != 4) || multiVec)
+  if ((format != 10 && format !=11  && format != 12 && format != 13 && format != 14 && format != 1 && format != 4 && format != 0) || multiVec)
     fprintf(fp,"%s = [",vname);
 
   switch (format) {
@@ -184,7 +184,7 @@ int write_file_matlab(const char *fname,
 
     case 3: // complex 32-bit
       for (i=0; i<length<<1; i+=(2*dec)) {
-        fprintf(fp,"%d + j*(%d)\n",((int *)data)[i],((int *)data)[i+1]);
+        fprintf(fp,"%d,%d\n",((int *)data)[i],((int *)data)[i+1]);
       }
 
       break;
@@ -263,11 +263,11 @@ int write_file_matlab(const char *fname,
     AssertFatal(false, "unknown dump format: %u\n", format);
   }
 
-  if ((format != 10 && format !=11 && format !=12 && format != 13 && format != 15 && format != 1 && format != 4) || multiVec) {
+  if ((format != 10 && format !=11 && format !=12 && format != 13 && format != 15 && format != 1 && format != 4 && format != 0) || multiVec) {
     fprintf(fp,"];\n");
     fclose(fp);
     return(0);
-  } else if (format == 10 || format ==11 || format == 12 || format == 13 || format == 15 || format == 1 || format == 4) {
+  } else if (format == 10 || format ==11 || format == 12 || format == 13 || format == 15 || format == 1 || format == 4 || format == 0) {
     fclose(fp);
     return(0);
   }

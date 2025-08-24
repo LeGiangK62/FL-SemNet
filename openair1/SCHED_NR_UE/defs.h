@@ -31,6 +31,7 @@
 
 #include "PHY/defs_nr_UE.h"
 #include <stdbool.h>
+#include "PHY/MODULATION/modulation_common.h"
 
 /*enum THREAD_INDEX { OPENAIR_THREAD_INDEX = 0,
                     TOP_LEVEL_SCHEDULER_THREAD_INDEX,
@@ -184,7 +185,7 @@ int nr_ue_pdcch_procedures(PHY_VARS_NR_UE *ue,
                            UE_nr_rxtx_proc_t *proc,
                            int pscch_flag,
                            int32_t pdcch_est_size,
-                           int32_t pdcch_dl_ch_estimates[][pdcch_est_size],
+                           c16_t pdcch_dl_ch_estimates[][pdcch_est_size],
                            nr_phy_data_t *phy_data,
                            int n_ss,
                            c16_t rxdataF[][frame_parms->samples_per_slot_wCP],
@@ -224,6 +225,22 @@ void nr_postDecode_slsch(PHY_VARS_NR_UE *UE, notifiedFIFO_elt_t *req,
                          nr_phy_data_t *phy_data,
                          int8_t *ack_nack_rcvd,
                          uint8_t num_acks);
+
+int sl_waveform_generator(
+  const NR_DL_FRAME_PARMS *carrier_cfg,
+  nr_fft_interface_type *nr_fft_interface,
+  const uint32_t slot_index,
+  const c16_t **grid,
+  c16_t **waveform
+);
+
+int sl_waveform_recover(
+  const NR_DL_FRAME_PARMS *carrier_cfg,
+  nr_fft_interface_type *nr_fft_interface,
+  const uint32_t slot_index,
+  const c16_t **waveform,
+  c16_t grid[][carrier_cfg->samples_per_slot_wCP]
+);
 
 typedef struct {
   ldpcDecode_t *rdata;

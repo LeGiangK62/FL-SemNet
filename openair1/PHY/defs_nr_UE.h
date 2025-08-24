@@ -41,6 +41,7 @@
 #include "PHY/defs_gNB.h"
 #include "CODING/nrPolar_tools/nr_polar_pbch_defs.h"
 #include "PHY/defs_nr_sl_UE.h"
+#include "PHY/MODULATION/modulation_common.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -689,6 +690,10 @@ typedef struct PHY_VARS_NR_UE_s {
   int pssch_thres;
   // PUCCH0 Look-up table for cyclic-shifts
   NR_UE_PUCCH0_LUT_t pucch0_lut;
+
+  nr_fft_interface_type* tx_fft_interface;
+  nr_fft_interface_type* rx_fft_interface;
+  nr_fft_interface_type* rx_ifft_interface;  
 } PHY_VARS_NR_UE;
 
 typedef struct {
