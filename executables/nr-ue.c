@@ -1228,6 +1228,8 @@ void update_curMsg(PHY_VARS_NR_UE *UE, nr_rxtx_thread_data_t *curMsg, int absolu
 
       LOG_D(NR_PHY,"Setting SL slot type to TX %d.%d %d, RX %d.%d %d\n",
             curMsg->proc.frame_tx, curMsg->proc.nr_slot_tx, curMsg->proc.tx_slot_type, curMsg->proc.frame_rx, curMsg->proc.nr_slot_rx, curMsg->proc.rx_slot_type);
+      //LOG_I(NR_PHY,"Setting SL slot type to TX frame.slot.type:%d.%d %d, RX frame.slot.type:%d.%d %d\n",
+      //      curMsg->proc.frame_tx, curMsg->proc.nr_slot_tx, curMsg->proc.tx_slot_type, curMsg->proc.frame_rx, curMsg->proc.nr_slot_rx, curMsg->proc.rx_slot_type);
     } else {
       curMsg->proc.rx_slot_type = nr_ue_slot_select(cfg, curMsg->proc.frame_rx, curMsg->proc.nr_slot_rx);
       curMsg->proc.tx_slot_type = nr_ue_slot_select(cfg, curMsg->proc.frame_tx, curMsg->proc.nr_slot_tx);

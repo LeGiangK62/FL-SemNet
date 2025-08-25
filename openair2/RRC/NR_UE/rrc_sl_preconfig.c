@@ -223,7 +223,11 @@ static void prepare_NR_SL_ResourcePool(NR_SL_ResourcePool_r16_t *sl_res_pool,
   sl_res_pool->ext1->sl_TimeResource_r16->size = 8;
   sl_res_pool->ext1->sl_TimeResource_r16->bits_unused = 4;
   sl_res_pool->ext1->sl_TimeResource_r16->buf = calloc(sl_res_pool->ext1->sl_TimeResource_r16->size, sizeof(uint8_t));
+  // tuanpm note
   // EX: BITMAP 10101010.. indicating every alternating slot supported for sidelink
+  // if ue is syncUE,   is_sl_syncsource = 1 so tx bitmap is 0xF0 and rx bitmap is 0x0F
+  //    ue is nearbyUE, is_sl_syncsource = 0 so rx bitmap is 0xF0 and tx bitmap is 0x0F
+  // -> so when syncUE transmit, nearbyUE will receive in same slots (syncUE tx_bitmpa = nearbyUE rx_bitmap) and vice versa
   for (int i=0;i<sl_res_pool->ext1->sl_TimeResource_r16->size;i++) {
     if (is_txpool) {
         sl_res_pool->ext1->sl_TimeResource_r16->buf[i] = (is_sl_syncsource) ? 0xF0 //0x88;//0xAA;
@@ -574,7 +578,6 @@ NR_SL_PreconfigurationNR_r16_t *prepare_NR_SL_PRECONFIGURATION(uint16_t num_tx_p
 
 int configure_NR_SL_Preconfig(uint8_t id,int sync_source)
 {
-
   NR_SL_PreconfigurationNR_r16_t *sl_preconfig = NULL;
   int num_txpools = 0, num_rxpools = 0;
 

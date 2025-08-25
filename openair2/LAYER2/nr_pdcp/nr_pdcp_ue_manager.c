@@ -210,3 +210,17 @@ bool nr_pdcp_get_first_ue_id(nr_pdcp_ue_manager_t *_m, ue_id_t *ret)
   *ret = m->ue_list[0]->rntiMaybeUEid;
   return true;
 }
+
+//tuanpm pdcp
+//add function check has existed UE
+bool nr_pdcp_has_existed_ue(nr_pdcp_ue_manager_t *_m, ue_id_t id)
+{
+  nr_pdcp_ue_manager_internal_t *m = _m;
+  if (m->ue_count == 0)
+    return false;
+  for(ue_id_t i = 0; i < m->ue_count; i++) {
+    if (!m->ue_list[i]) return false;
+    if (m->ue_list[i]->rntiMaybeUEid == id) return true;
+  }
+  return false;
+}

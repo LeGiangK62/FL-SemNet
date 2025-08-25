@@ -521,6 +521,27 @@ static void *enb_tun_read_thread(void *_)
   return NULL;
 }
 
+#include <arpa/inet.h>
+#include <linux/ip.h>   // struct iphdr
+//tuanpm pdcp add function parse ueid
+static int parse_ueid_from_tun(char *payload) {
+  struct iphdr *ip = (struct iphdr *)(payload);
+
+  struct in_addr dst;
+  dst.s_addr = ip->daddr;
+
+  LOG_I(PDCP, "IPv4 packet: dst=%s, protocol=%d, length=%d\n",
+        inet_ntoa(dst), ip->protocol, ntohs(ip->tot_len));
+
+  // Suppose format of dest ip is 10.0.0.<ueid>
+  uint32_t ip_host = ntohl(dst.s_addr);   // convert to host byte order
+  uint8_t last_octet = ip_host & 0xFF;    // lowest byte = last octet
+  LOG_I(PDCP, "ueid = %u\n", last_octet-1);
+
+  return last_octet-1;   // map 10.0.0.x -> UEID = x-1
+}
+//tuanpm end
+
 static void *ue_tun_read_thread(void *_)
 {
   extern int nas_sock_fd[];
@@ -542,8 +563,17 @@ static void *ue_tun_read_thread(void *_)
 
     LOG_D(PDCP, "%s(): nas_sock_fd read returns len %d\n", __func__, len);
 
+    //tuanpm add parse UE id in PDCP
+    //for (int i = 0; i < len; i++) {
+    //  fprintf(stderr, "%02x ", (unsigned char)rx_buf[i]);
+    //}
+    LOG_I(PDCP, "\n");
+    rntiMaybeUEid = parse_ueid_from_tun(rx_buf);
+    if (rntiMaybeUEid < 0) continue;
+
     nr_pdcp_manager_lock(nr_pdcp_ue_manager);
-    has_ue = nr_pdcp_get_first_ue_id(nr_pdcp_ue_manager, &rntiMaybeUEid);
+    //has_ue = nr_pdcp_get_first_ue_id(nr_pdcp_ue_manager, &rntiMaybeUEid);
+    has_ue = nr_pdcp_has_existed_ue(nr_pdcp_ue_manager, rntiMaybeUEid);
     nr_pdcp_manager_unlock(nr_pdcp_ue_manager);
 
     if (!has_ue) continue;
@@ -1035,6 +1065,9 @@ void add_drb_sl(ue_id_t srcid, NR_SL_RadioBearerConfig_r16_t *s, int ciphering_a
     mappedQFIs2Add[i] = qfi;
   }
 
+//tuanpm pdcp
+//change code to support add pdcp entity for connected UEs
+#if 0
   nr_pdcp_manager_lock(nr_pdcp_ue_manager);
   nr_pdcp_ue_t *ue = nr_pdcp_manager_get_ue(nr_pdcp_ue_manager, srcid);
   if (ue->drb[slrb_id-1] != NULL) {
@@ -1055,6 +1088,33 @@ void add_drb_sl(ue_id_t srcid, NR_SL_RadioBearerConfig_r16_t *s, int ciphering_a
     new_nr_sdap_entity(0, has_sdap, has_sdap, srcid, 0, is_sdap_DefaultRB, slrb_id, mappedQFIs2Add, mappedQFIs2AddCount);
   }
   nr_pdcp_manager_unlock(nr_pdcp_ue_manager);
+#else
+  nr_pdcp_manager_lock(nr_pdcp_ue_manager);
+  for (uint8_t ueid = 0; ueid < MAX_SL_UE_CONNECTIONS; ++ueid) {
+    if (ueid == srcid) continue;
+    //nr_pdcp_ue_t *ue = nr_pdcp_manager_get_ue(nr_pdcp_ue_manager, srcid);
+    nr_pdcp_ue_t *ue = nr_pdcp_manager_get_ue(nr_pdcp_ue_manager, ueid);
+    if (ue->drb[slrb_id-1] != NULL) {
+      //LOG_W(PDCP, "%s:%d:%s: warning DRB %d already exist for UE ID/RNTI %ld, do nothing\n", __FILE__, __LINE__, __FUNCTION__, slrb_id, srcid);
+      LOG_W(PDCP, "%s:%d:%s: warning DRB %d already exist for UE ID/RNTI %d, do nothing\n", __FILE__, __LINE__, __FUNCTION__, slrb_id, ueid);
+    } else {
+      pdcp_drb = new_nr_pdcp_entity(NR_PDCP_DRB_AM, 0, slrb_id, 0,
+                                    has_sdap, has_sdap,
+                                    deliver_sdu_drb, ue, deliver_pdu_drb, ue,
+                                    sn_size, t_reordering, discard_timer,
+                                    has_ciphering ? ciphering_algorithm : 0,
+                                    has_integrity ? integrity_algorithm : 0,
+                                    has_ciphering ? ciphering_key : NULL,
+                                    has_integrity ? integrity_key : NULL);
+      nr_pdcp_ue_add_drb_pdcp_entity(ue, slrb_id, pdcp_drb);
+
+      LOG_I(PDCP, "%s:%d:%s: added slrb %d to UE ID %d\n", __FILE__, __LINE__, __FUNCTION__, slrb_id, ueid);
+      add_srap_entity(ueid);
+      new_nr_sdap_entity(0, has_sdap, has_sdap, ueid, 0, is_sdap_DefaultRB, slrb_id, mappedQFIs2Add, mappedQFIs2AddCount);
+    }
+  }
+  nr_pdcp_manager_unlock(nr_pdcp_ue_manager);
+#endif
 }
 static void add_drb(int is_gnb,
                     ue_id_t rntiMaybeUEid,

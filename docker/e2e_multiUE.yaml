@@ -1,0 +1,63 @@
+services:
+    ue-server:
+        tty: true
+        image: e2e-build:1.2
+        container_name: server
+        privileged: true
+        cap_add:
+          - NET_ADMIN
+        ulimits:
+          core: -1 # for core dumps
+        volumes:
+          - ./../:/oai-ran/openairinterface5g
+        devices:
+          - /dev/bus/usb/:/dev/bus/usb/
+          - /dev/net/tun:/dev/net/tun
+        networks:
+          docker-br:
+            ipv4_address: 172.28.0.2
+    
+    ue-client01:
+        tty: true
+        image: e2e-build:1.2
+        container_name: client-01
+        privileged: true
+        cap_add:
+          - NET_ADMIN
+        ulimits:
+          core: -1 # for core dumps
+        volumes:
+          - ./../:/oai-ran/openairinterface5g
+        devices:
+          - /dev/bus/usb/:/dev/bus/usb/
+          - /dev/net/tun:/dev/net/tun
+        networks:
+          docker-br:
+            ipv4_address: 172.28.0.3
+
+    ue-client02:
+        tty: true
+        image: e2e-build:1.2
+        container_name: client-02
+        privileged: true
+        cap_add:
+          - NET_ADMIN
+        ulimits:
+          core: -1 # for core dumps
+        volumes:
+          - ./../:/oai-ran/openairinterface5g
+        devices:
+          - /dev/bus/usb/:/dev/bus/usb/
+          - /dev/net/tun:/dev/net/tun
+        networks:
+          docker-br:
+            ipv4_address: 172.28.0.4
+
+networks:
+  docker-br:
+    driver: bridge
+    ipam:
+     config:
+       - subnet: 172.28.0.0/24
+         gateway: 172.28.0.1
+

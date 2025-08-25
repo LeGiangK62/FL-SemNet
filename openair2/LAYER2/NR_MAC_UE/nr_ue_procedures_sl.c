@@ -597,7 +597,8 @@ static void compute_params(int module_idP, psfch_params_t* psfch_params) {
 void configure_psfch_params_tx(int module_idP,
                                NR_UE_MAC_INST_t *mac,
                                sl_nr_rx_indication_t *rx_ind,
-                               int pdu_id)
+                               int pdu_id,
+			       uint16_t src_id)
 {
   // TODO: May need to update in case of multiple UEs
   const uint8_t psfch_periods[] = {0,1,2,4};
@@ -607,16 +608,22 @@ void configure_psfch_params_tx(int module_idP,
 
   int scs = get_softmodem_params()->numerology;
   uint16_t tx_slot = (rx_ind->slot + DURATION_RX_TO_TX) % nr_slots_per_frame[scs];
-  uint16_t tx_frame = (rx_ind->sfn + (rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) % 1024;
+//tuanpm FIXME
+#if 0
+    uint16_t tx_frame = (rx_ind->sfn + (rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) % 1024;
+#else
+    int frame_offset = ((rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) ? 2:0;
+    int tx_frame = (rx_ind->sfn + frame_offset) % 1024;
+#endif
 
   uint8_t ack_nack = (rx_ind->rx_indication_body + pdu_id)->rx_slsch_pdu.ack_nack;
   LOG_D(NR_MAC, "tx_frame %4u.%2u, ack_nack %d rx: %4u.%2u\n", tx_frame, tx_slot, ack_nack, rx_ind->sfn, rx_ind->slot);
   psfch_params_t *psfch_params = calloc(1, sizeof(psfch_params_t));
   compute_params(module_idP, psfch_params);
   const int nr_slots_frame = nr_slots_per_frame[scs];
-  int psfch_index = nr_ue_sl_acknack_scheduling(mac, rx_ind, psfch_period, tx_frame, tx_slot, nr_slots_frame);
+  int psfch_index = nr_ue_sl_acknack_scheduling(mac, rx_ind, psfch_period, tx_frame, tx_slot, nr_slots_frame, src_id);
   if (psfch_index != -1)
-    fill_psfch_params_tx(mac, rx_ind, psfch_period, tx_frame, tx_slot, ack_nack, psfch_params, nr_slots_frame, psfch_index);
+    fill_psfch_params_tx(mac, rx_ind, psfch_period, tx_frame, tx_slot, ack_nack, psfch_params, nr_slots_frame, psfch_index, src_id);
   free(psfch_params);
   psfch_params = NULL;
 }
@@ -753,7 +760,7 @@ int16_t get_feedback_slot(long psfch_period, uint16_t slot) {
 }
 
 int nr_ue_sl_acknack_scheduling(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx_ind,
-                                long psfch_period, uint16_t frame, uint16_t slot, const int nr_slots_frame) {
+                                long psfch_period, uint16_t frame, uint16_t slot, const int nr_slots_frame, uint16_t src_id) {
   // TODO: needs to be updated for multi-subchannels
   int psfch_frame, psfch_slot;
   sl_nr_ue_mac_params_t *sl_mac =  mac->SL_MAC_PARAMS;
@@ -765,7 +772,9 @@ int nr_ue_sl_acknack_scheduling(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx
 
   psfch_slot = get_feedback_slot(psfch_period, slot);
   const int psfch_index = get_psfch_index(rx_ind->sfn, rx_ind->slot, nr_slots_frame, tdd, n_ul_buf_max_size);
-  NR_SL_UE_sched_ctrl_t  *sched_ctrl = &mac->sl_info.list[0]->UE_sched_ctrl;
+  
+  NR_SL_UE_info_t *UE = find_UE(mac, src_id);
+  NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
   SL_sched_feedback_t  *curr_psfch = &sched_ctrl->sched_psfch[psfch_index];
   psfch_frame = frame;
   frameslot_t fs;
@@ -796,11 +805,12 @@ int nr_ue_sl_acknack_scheduling(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx
 void fill_psfch_params_tx(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx_ind,
                           long psfch_period, uint16_t frame, uint16_t slot,
                           uint8_t ack_nack, psfch_params_t *psfch_params,
-                          const int nr_slots_frame, int psfch_index) {
+                          const int nr_slots_frame, int psfch_index, uint16_t src_id) {
 
   NR_SL_BWP_Generic_r16_t *sl_bwp = mac->sl_bwp->sl_BWP_Generic_r16;
-
-  SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[0]->UE_sched_ctrl.sched_psfch[psfch_index];
+  NR_SL_UE_info_t *UE = find_UE(mac, src_id);
+  SL_sched_feedback_t  *sched_psfch = &UE->UE_sched_ctrl.sched_psfch[psfch_index];
+  
   LOG_D(NR_MAC, "psfch_period %ld, feedback frame:slot %d:%d, frame:slot %d:%d, harq feedback %d psfch_index %d\n",
         psfch_period,
         sched_psfch->feedback_frame,
@@ -879,6 +889,7 @@ void update_harq_lists(NR_UE_MAC_INST_t *mac, frame_t frame, sub_frame_t slot, N
   int cur = sched_ctrl->feedback_sl_harq.head;
   while (cur != -1) {
     NR_UE_sl_harq_t *harq = &sched_ctrl->sl_harq_processes[cur];
+    LOG_I(NR_MAC, "tuanpm harq->feedback_frame %d, harq->feedback_slot: %d\n", harq->feedback_frame, harq->feedback_slot);
     if ((harq->feedback_frame < frame
          || (harq->feedback_frame == frame && harq->feedback_slot < slot))) {
       remove_nr_list(&sched_ctrl->feedback_sl_harq, cur);
@@ -887,8 +898,12 @@ void update_harq_lists(NR_UE_MAC_INST_t *mac, frame_t frame, sub_frame_t slot, N
       if (harq->round >= HARQ_ROUND_MAX - 1) {
         abort_nr_ue_sl_harq(mac, cur, UE);
       } else {
+//tuanpm FIXME bypass retrans harq
+#if 1
+	LOG_I(NR_MAC, "add harq_id %d to retrans_sl_harq\n", cur);
         add_tail_nr_list(&sched_ctrl->retrans_sl_harq, cur);
         harq->round++;
+#endif  
       }
     }
     cur = sched_ctrl->feedback_sl_harq.next[cur];
@@ -989,10 +1004,12 @@ uint8_t sl_num_slsch_feedbacks(NR_UE_MAC_INST_t *mac) {
   return n_ul_slots_period * num_subch;
 }
 
-bool is_feedback_scheduled(NR_UE_MAC_INST_t *mac, int frameP,int slotP) {
+bool is_feedback_scheduled(NR_UE_MAC_INST_t *mac, int frameP,int slotP, int uid) {
+  if (uid < 0) return false;
   for (int i = 0; i < sl_num_slsch_feedbacks(mac); i++) {
-    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[0]->UE_sched_ctrl.sched_psfch[i];
-    LOG_D(NR_MAC, "frame.slot %4d.%2d, harq_feedback %d\n", frameP, slotP, sched_psfch->harq_feedback);
+    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[uid]->UE_sched_ctrl.sched_psfch[i];
+    LOG_I(NR_MAC, "UE->uid %d, frame.slot %4d.%2d, feedback_frame.feedback_slot %4d.%2d, harq_feedback %d\n", 
+		    uid, frameP, slotP, sched_psfch->feedback_frame, sched_psfch->feedback_slot, sched_psfch->harq_feedback);
     if (frameP == sched_psfch->feedback_frame && slotP == sched_psfch->feedback_slot && sched_psfch->harq_feedback) {
       return true;
     }
@@ -1000,10 +1017,10 @@ bool is_feedback_scheduled(NR_UE_MAC_INST_t *mac, int frameP,int slotP) {
   return false;
 }
 
-void reset_sched_psfch(NR_UE_MAC_INST_t *mac, int frameP,int slotP) {
+void reset_sched_psfch(NR_UE_MAC_INST_t *mac, int frameP, int slotP, uint16_t uid) {
 
   for (int i = 0; i < sl_num_slsch_feedbacks(mac); i++) {
-    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[0]->UE_sched_ctrl.sched_psfch[i];
+    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[uid]->UE_sched_ctrl.sched_psfch[i];
     if (frameP == sched_psfch->feedback_frame && slotP == sched_psfch->feedback_slot) {
       sched_psfch->feedback_frame = -1;
       sched_psfch->feedback_slot = -1;
@@ -1016,6 +1033,8 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
                               sl_nr_rx_indication_t *rx_ind,
                               int pdu_id)
 {
+  //tuanpm nr_ue_process_mac_sl_pdu 
+  //process for rx mac pdu
   int8_t pdu_type = (rx_ind->rx_indication_body + pdu_id)->pdu_type;
   sl_nr_slsch_pdu_t *rx_slsch_pdu = &(rx_ind->rx_indication_body + pdu_id)->rx_slsch_pdu;
   uint8_t *pduP          = rx_slsch_pdu->pdu;
@@ -1028,6 +1047,8 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
     return;
   }
 
+//tuanpm MAC process rx pdu
+#if 0
   NR_SLSCH_MAC_SUBHEADER_FIXED *sl_sch_subheader = (NR_SLSCH_MAC_SUBHEADER_FIXED *) pduP;
   uint8_t psfch_period = 0;
   if (mac->sl_tx_res_pool->sl_PSFCH_Config_r16 &&
@@ -1044,6 +1065,32 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
 
   if (pdu_type == SL_NR_RX_PDU_TYPE_SLSCH_PSFCH) {
     handle_nr_ue_sl_harq(module_idP, frame, slot, rx_slsch_pdu, sl_sch_subheader->SRC);
+#else
+  NR_SLSCH_MAC_SUBHEADER_FIXED *sl_sch_subheader = (NR_SLSCH_MAC_SUBHEADER_FIXED *) pduP;
+
+  if (sl_sch_subheader->DST != mac->src_id) {
+    LOG_I(NR_MAC, "sl_sch_subheader->DST = %d != mac->src_id = %d\n", sl_sch_subheader->DST, mac->src_id);
+    return;
+  }
+
+  NR_SL_UE_info_t *UE = find_UE(mac, sl_sch_subheader->SRC);
+
+  if (UE == NULL) {
+    LOG_I(NR_MAC, "UE->uid %d not found\n", sl_sch_subheader->SRC);
+    return;
+  }
+
+  uint8_t psfch_period = 0;
+  if (mac->sl_tx_res_pool->sl_PSFCH_Config_r16 &&
+      mac->sl_tx_res_pool->sl_PSFCH_Config_r16->choice.setup->sl_PSFCH_Period_r16)
+    psfch_period = *mac->sl_tx_res_pool->sl_PSFCH_Config_r16->choice.setup->sl_PSFCH_Period_r16;
+  if (psfch_period && mac->sci_pdu_rx.harq_feedback) {
+    configure_psfch_params_tx(module_idP, mac, rx_ind, pdu_id, sl_sch_subheader->SRC);
+  }
+
+  if (pdu_type == SL_NR_RX_PDU_TYPE_SLSCH_PSFCH) {
+    handle_nr_ue_sl_harq(module_idP, frame, slot, rx_slsch_pdu, sl_sch_subheader->SRC);
+#endif    
     int r0 = UE->mac_sl_stats.cumul_round[0];
     int r1 = UE->mac_sl_stats.cumul_round[1];
     int r2 = UE->mac_sl_stats.cumul_round[2];
@@ -1065,17 +1112,23 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
 
   }
 
-  LOG_D(NR_MAC, "%4d.%2d ack_nack %d pdu_type %d mac->sci_pdu_rx.csi_req %d\n",
+  LOG_I(NR_MAC, "%4d.%2d ack_nack %d pdu_type %d mac->sci_pdu_rx.csi_req %d\n",
         frame, slot, rx_slsch_pdu->ack_nack, pdu_type, mac->sci_pdu_rx.csi_req);
   if (rx_slsch_pdu->ack_nack == 0)
     return;
 
   NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
   if (mac->sci_pdu_rx.csi_req) {
-    LOG_D(NR_MAC, "%4d.%2d Configuring sl_csi_report parameters\n", frame, slot);
+    LOG_I(NR_MAC, "%4d.%2d Configuring sl_csi_report parameters\n", frame, slot);
     int scs = get_softmodem_params()->numerology;
     uint16_t tx_slot = (rx_ind->slot + DURATION_RX_TO_TX) % nr_slots_per_frame[scs];
+//tuanpm FIXME
+#if 0
     uint16_t tx_frame = (rx_ind->sfn + (rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) % 1024;
+#else
+    int frame_offset = ((rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) ? 2:0;
+    int tx_frame = (rx_ind->sfn + frame_offset) % 1024;
+#endif
     set_csi_report_params(mac, sched_ctrl);
     nr_ue_sl_csi_report_scheduling(module_idP,
                                    sched_ctrl,
@@ -1083,7 +1136,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
                                    tx_slot);
   }
 
-  LOG_D(NR_MAC, "In %s : processing PDU %d (with length %d) of %d total number of PDUs...\n", __FUNCTION__, pdu_id, pdu_len, rx_ind->number_pdus);
+  LOG_I(NR_MAC, "In %s : processing PDU %d (with length %d) of %d total number of PDUs...\n", __FUNCTION__, pdu_id, pdu_len, rx_ind->number_pdus);
   LOG_D(NR_PHY, "%4d.%2d Rx V %d R %d SRC %d DST %d\n", frame, slot, sl_sch_subheader->V, sl_sch_subheader->R, sl_sch_subheader->SRC, sl_sch_subheader->DST);
   pduP += sizeof(*sl_sch_subheader);
   pdu_len -= sizeof(*sl_sch_subheader);
@@ -1092,6 +1145,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
   while (!done && pdu_len > 0) {
     uint16_t mac_len = 0x0000;
     uint16_t mac_subheader_len = 0x0001; //  default to fixed-length subheader = 1-oct
+    //tuanpm note get rx lcid
     uint8_t rx_lcid = ((NR_MAC_SUBHEADER_FIXED *)(pduP))->LCID;
     LOG_D(NR_MAC, "[UE %x] LCID %d, remaining pdu length %d byte(s)\n", mac->src_id, rx_lcid, pdu_len);
     switch (rx_lcid) {
@@ -1100,7 +1154,9 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
         if (!get_mac_len(pduP, pdu_len, &mac_len, &mac_subheader_len))
           return;
         LOG_D(NR_MAC, "%4d.%2d : SLSCH -> LCID %d %d bytes with subheader %d\n", frame, slot, rx_lcid, mac_len, mac_subheader_len);
-
+//tuanpm MAC, handle rx data from mac to rlc
+//correct UE RNTI
+#if 0
         mac_rlc_data_ind(module_idP,
                          mac->src_id,
                          0,
@@ -1114,6 +1170,21 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
                          NULL,
                          sl_sch_subheader->SRC,
                          sl_sch_subheader->DST);
+#else
+	mac_rlc_data_ind(module_idP,
+                         sl_sch_subheader->SRC,
+                         0,
+                         frame,
+                         ENB_FLAG_NO,
+                         MBMS_FLAG_NO,
+                         rx_lcid,
+                         (char *)(pduP + mac_subheader_len),
+                         mac_len,
+                         1,
+                         NULL,
+                         sl_sch_subheader->SRC,
+                         sl_sch_subheader->DST);
+#endif
 	      break;
       case SL_SCH_LCID_SL_CSI_REPORT:
         {
@@ -1193,7 +1264,7 @@ void nr_ue_sl_csi_report_scheduling(int mod_id,
       else
         break;
     }
-    LOG_D(NR_MAC, "%4d.%2d Scheduling csi_report\n", sched_frame, sched_slot);
+    LOG_I(NR_MAC, "%4d.%2d Scheduling csi_report\n", sched_frame, sched_slot);
     SL_CSI_Report_t *csi_report = &sched_ctrl->sched_csi_report;
     csi_report->frame = sched_frame;
     csi_report->slot = sched_slot;
@@ -1204,13 +1275,18 @@ void nr_ue_sl_csi_report_scheduling(int mod_id,
 NR_SL_UE_info_t* find_UE(NR_UE_MAC_INST_t *mac,
                          uint16_t nearby_ue_id) {
   NR_SL_UEs_t *UE_info = &mac->sl_info;
-
+  NR_SL_UE_info_t *UE;
+#if 0
   if (*(UE_info->list) == NULL) {
     LOG_D(NR_MAC, "UE list is empty\n");
     return NULL;
   }
 
   SL_UE_iterator(UE_info->list, UE) {
+#endif
+  for (uint8_t i = 0; i < MAX_SL_UE_CONNECTIONS+1; ++i) {
+    UE = UE_info->list[i];
+    if (!UE) continue;
     LOG_D(NR_MAC, "%s: dest_id %d nearby id %d\n", __FUNCTION__, UE->uid, nearby_ue_id);
     if((UE->uid == nearby_ue_id)) {
       return UE;

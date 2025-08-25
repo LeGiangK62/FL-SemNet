@@ -3216,10 +3216,16 @@ void sl_adjust_indices_based_on_timing(uint32_t frame, uint32_t slot,
 
   //Adjust PSBCH Indices based on current RX timing
   sl_ssb_timealloc_t *ssb_timealloc = &sl_mac->rx_sl_bch.ssb_time_alloc;
+  //tuanpm note
+  //sl_adjust_ssb_indices -> rx_sl_bch.num_ssb = lastest ssb index already received until slot_in_16frames
+  //                      -> rx_sl_bch.ssb_slot = lastest slot that received ssb
   sl_mac->rx_sl_bch.num_ssb = sl_adjust_ssb_indices(ssb_timealloc, slot_in_16frames, &sl_mac->rx_sl_bch.ssb_slot);
 
   //Adjust PSBCH Indices based on current TX timing
   ssb_timealloc = &sl_mac->tx_sl_bch.ssb_time_alloc;
+  //tuanpm note
+  //sl_adjust_ssb_indices -> tx_sl_bch.num_ssb = lastest ssb index already transmitted until slot_in_16frames
+  //                      -> tx_sl_bch.ssb_slot = lastest slot that transmitted ssb
   sl_mac->tx_sl_bch.num_ssb = sl_adjust_ssb_indices(ssb_timealloc, slot_tx_in_16frames, &sl_mac->tx_sl_bch.ssb_slot);
 
   LOG_I(NR_MAC,"[UE%d]PSBCH params adjusted based on RX current timing %d:%d. NumSSB:%d, ssb_slot:%d\n",
@@ -3256,6 +3262,9 @@ uint8_t sl_determine_if_SSB_slot(uint16_t frame, uint16_t slot, uint16_t slots_p
 
   if (sl_NumSSB_WithinPeriod && sl_bch->status) {
 
+    //tuanpm note
+    //if slot_in_16frames is first ssb slot offset
+    //mark number transfered ssb = 0 and ssb_slot is sl_TimeOffsetSSB
     if (slot_in_16frames == sl_TimeOffsetSSB) {
       num_ssb = 0;
       ssb_slot = sl_TimeOffsetSSB;
@@ -3263,10 +3272,15 @@ uint8_t sl_determine_if_SSB_slot(uint16_t frame, uint16_t slot, uint16_t slots_p
 
     if (num_ssb < sl_NumSSB_WithinPeriod && slot_in_16frames == ssb_slot) {
 
+      //tuanpm note
+      //this slot_in_16frames is ssb slot
+      //increase number transfered ssb, mark next slot for ssb transfer
       num_ssb += 1;
       ssb_slot = (num_ssb < sl_NumSSB_WithinPeriod)
                 ? (ssb_slot + sl_TimeInterval) : sl_TimeOffsetSSB;
 
+      //tuanpm note
+      //save it to sl_bch struct for next ssb slot verification
       //Update the time when the same slot type is called
       if ((slot_type == SIDELINK_SLOT_TYPE_RX) || (slot_type == SIDELINK_SLOT_TYPE_TX)) {
         sl_bch->ssb_slot = ssb_slot;
@@ -3286,19 +3300,23 @@ uint8_t sl_determine_if_SSB_slot(uint16_t frame, uint16_t slot, uint16_t slots_p
   return 0;
 }
 
-static void nr_store_slsch_buffer(NR_UE_MAC_INST_t *mac, frame_t frame, sub_frame_t slot) {
+static void nr_store_slsch_buffer(NR_UE_MAC_INST_t *mac, frame_t frame, sub_frame_t slot, NR_SL_UE_info_t *UE) {
 
-  NR_SL_UEs_t *UE_info = &mac->sl_info;
-  SL_UE_iterator(UE_info->list, UE) {
+  //tuanpm remove
+  //NR_SL_UEs_t *UE_info = &mac->sl_info;
+  //SL_UE_iterator(UE_info->list, UE) {
     NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
     sched_ctrl->num_total_bytes = 0;
     sched_ctrl->sl_pdus_total = 0;
 
     const int lcid = 4;
-    sched_ctrl->rlc_status[lcid] = mac_rlc_status_ind(0, mac->src_id, 0, frame, slot, ENB_FLAG_NO, MBMS_FLAG_NO, 4, mac->src_id, UE->uid);
+    //tuanpm mac, correct UE RNTI to get mac rlc status
+    //sched_ctrl->rlc_status[lcid] = mac_rlc_status_ind(0, mac->src_id, 0, frame, slot, ENB_FLAG_NO, MBMS_FLAG_NO, 4, mac->src_id, UE->uid);
+    sched_ctrl->rlc_status[lcid] = mac_rlc_status_ind(0, UE->uid, 0, frame, slot, ENB_FLAG_NO, MBMS_FLAG_NO, 4, mac->src_id, UE->uid);
 
     if (sched_ctrl->rlc_status[lcid].bytes_in_buffer == 0)
-        continue;
+        //continue;
+	return;
 
     sched_ctrl->sl_pdus_total += sched_ctrl->rlc_status[lcid].pdus_in_buffer;
     sched_ctrl->num_total_bytes += sched_ctrl->rlc_status[lcid].bytes_in_buffer;
@@ -3309,7 +3327,7 @@ static void nr_store_slsch_buffer(NR_UE_MAC_INST_t *mac, frame_t frame, sub_fram
           sched_ctrl->rlc_status[lcid].bytes_in_buffer,
           sched_ctrl->num_total_bytes,
           sched_ctrl->sl_pdus_total);
-  }
+  //}
 }
 
 static bool get_control_info(NR_UE_MAC_INST_t *mac,
@@ -3323,7 +3341,7 @@ static bool get_control_info(NR_UE_MAC_INST_t *mac,
   sl_nr_ue_mac_params_t *sl_mac = mac->SL_MAC_PARAMS;
   // Determine current slot is csi-rs schedule slot
   bool csi_acq = !mac->SL_MAC_PARAMS->sl_CSI_Acquisition;
-  bool is_harq_feedback = configured_PSFCH ? is_feedback_scheduled(mac, frame, slot) : false;
+  bool is_harq_feedback = configured_PSFCH ? is_feedback_scheduled(mac, frame, slot, dest_id) : false;
   NR_TDD_UL_DL_Pattern_t *tdd = &sl_mac->sl_TDD_config->pattern1;
   // Determine current slot is csi report schedule slot
   SL_CSI_Report_t *sl_csi_report = set_nr_ue_sl_csi_meas_periodicity(tdd, sched_ctrl, mac, dest_id, false);
@@ -3336,7 +3354,7 @@ static bool get_control_info(NR_UE_MAC_INST_t *mac,
                                   (sched_ctrl->sched_csi_report.slot == slot));
   bool control_info = (is_harq_feedback || (csi_acq && csi_req_slot) || is_csi_report_sched_slot);
 
-  LOG_D(NR_MAC, "frame.slot %4d.%2d harq_feedback %d, (csi_acq && csi_req_slot) %d, is_csi_report_sched_slot %d\n",
+  LOG_I(NR_MAC, "frame.slot %4d.%2d is_harq_feedback %d, (csi_acq && csi_req_slot) %d, is_csi_report_sched_slot %d\n",
         frame, slot, is_harq_feedback, (csi_acq && csi_req_slot), is_csi_report_sched_slot);
 
   return control_info;
@@ -3348,20 +3366,26 @@ void preprocess(NR_UE_MAC_INST_t *mac,
                 int *fb_frame,
                 int *fb_slot,
                 const NR_SL_BWP_ConfigCommon_r16_t *sl_bwp,
-                NR_SetupRelease_SL_PSFCH_Config_r16_t *configured_PSFCH) {
+                NR_SetupRelease_SL_PSFCH_Config_r16_t *configured_PSFCH,
+		NR_SL_UE_info_t *UE) {
 
-  nr_store_slsch_buffer(mac, frame, slot);
+  //tuanpm note
+  //get rlc buffer status for mulple UE
+  nr_store_slsch_buffer(mac, frame, slot, UE);
   sl_nr_ue_mac_params_t *sl_mac = mac->SL_MAC_PARAMS;
   int scs = sl_mac->sl_phy_config.sl_config_req.sl_bwp_config.sl_scs;
   const int nr_slots_frame = nr_slots_per_frame[scs];
 
-  NR_SL_UEs_t *UE_info = &mac->sl_info;
-  SL_UE_iterator(UE_info->list, UE) {
+  //NR_SL_UEs_t *UE_info = &mac->sl_info;
+  //SL_UE_iterator(UE_info->list, UE) {
     NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
     UE->mac_sl_stats.sl.current_bytes = 0;
     UE->mac_sl_stats.sl.current_rbs = 0;
     NR_sched_pssch_t *sched_pssch = &sched_ctrl->sched_pssch;
+    //tuanpm note
+    //check retransmission hard pid if psfch is configured
     sched_pssch->sl_harq_pid = configured_PSFCH ? sched_ctrl->retrans_sl_harq.head : -1;
+    LOG_I(NR_MAC, "sched_pssch->sl_harq_pid %d\n", sched_pssch->sl_harq_pid);
 
     /* retransmission */
     if (sched_pssch->sl_harq_pid >= 0) {
@@ -3369,7 +3393,8 @@ void preprocess(NR_UE_MAC_INST_t *mac,
         LOG_W(NR_MAC, "[UE][%4d.%2d] UE has no free SL HARQ process, skipping\n",
               frame,
               slot);
-        continue;
+        //continue;
+	return; 
       } else {
          sched_ctrl->sched_csi_report.active = false;
       }
@@ -3378,15 +3403,30 @@ void preprocess(NR_UE_MAC_INST_t *mac,
         LOG_W(NR_MAC, "[UE][%4d.%2d] UE has no free SL HARQ process, skipping\n",
               frame,
               slot);
-        continue;
+        //continue;
+	return;
       }
+      //tuanpm note
+      //if it has available harq pid
+      //csi schedule
       bool control_info = get_control_info(mac, sched_ctrl, nr_slots_frame, frame, slot, UE->uid, configured_PSFCH);
       LOG_D(NR_MAC, "sched_ctrl->num_total_bytes %d, control_info %d\n", sched_ctrl->num_total_bytes, control_info);
+//tuanpm MAC, check SL buffer and control info
+#if 0
       /* Check SL buffer and control info, skip this UE if no bytes and no control info */
       if (sched_ctrl->num_total_bytes == 0) {
         if (!control_info)
           continue;
       }
+#else
+      //TODO tuanpm
+      /* Check SL buffer and control info, skip this UE if no bytes and no control info */
+      if (sched_ctrl->num_total_bytes == 0) {
+        if (!control_info)
+          return;
+      }
+      LOG_I(NR_MAC, "UE->uid %d, sched_ctrl->num_total_bytes %d, control_info %d\n", UE->uid, sched_ctrl->num_total_bytes, control_info);
+#endif
     }
 
     /*
@@ -3398,14 +3438,21 @@ void preprocess(NR_UE_MAC_INST_t *mac,
       NR_SL_PSFCH_Config_r16_t *sl_psfch_config = mac->sl_tx_res_pool->sl_PSFCH_Config_r16->choice.setup;
       long psfch_period = (sl_psfch_config->sl_PSFCH_Period_r16)
                             ? psfch_periods[*sl_psfch_config->sl_PSFCH_Period_r16] : 0;
-
+//tuanpm FIXME
+#if 0
       int rcv_tx_frame = (frame + ((slot + DURATION_RX_TO_TX) / nr_slots_frame)) % 1024;
       int rcv_tx_slot = (slot + DURATION_RX_TO_TX) % nr_slots_frame;
       int psfch_slot = get_feedback_slot(psfch_period, rcv_tx_slot);
+#else
+      int frame_offset = ((slot + DURATION_RX_TO_TX) / nr_slots_frame) ? 2:0; 
+      int rcv_tx_frame = (frame + frame_offset) % 1024;
+      int rcv_tx_slot = (slot + DURATION_RX_TO_TX) % nr_slots_frame;
+      int psfch_slot = get_feedback_slot(psfch_period, rcv_tx_slot);
+#endif
       update_harq_lists(mac, frame, slot, UE);
       *fb_frame = rcv_tx_frame;
       *fb_slot = psfch_slot;
-      LOG_D(NR_MAC, "Tx SLSCH %4d.%2d, Expected Feedback: %4d.%2d in current PSFCH: psfch_period %ld\n",
+      LOG_I(NR_MAC, "Tx SLSCH %4d.%2d, Expected Feedback: %4d.%2d in current PSFCH: psfch_period %ld\n",
             frame,
             slot,
             *fb_frame,
@@ -3418,7 +3465,7 @@ void preprocess(NR_UE_MAC_INST_t *mac,
     sched_pssch->slot = slot;
     sched_pssch->rbSize = NRRIV2BW(locbw, MAX_BWP_SIZE);
     sched_pssch->rbStart = NRRIV2PRBOFFSET(locbw, MAX_BWP_SIZE);
-  }
+  //}
 }
 
 bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
@@ -3427,8 +3474,10 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
                               const NR_SL_ResourcePool_r16_t *sl_res_pool,
                               sl_nr_tx_config_request_t *tx_config,
                               sl_resource_info_t *resource,
-                              uint8_t *config_type) {
+                              uint8_t *config_type,
+			      int *uid) {
 
+  //tuanpm note nr_ue_sl_pssch_scheduler
   uint16_t slot = sl_ind->slot_tx;
   uint16_t frame = sl_ind->frame_tx;
   int feedback_frame, feedback_slot;
@@ -3454,18 +3503,38 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
         sl_ind->module_id, frame, slot,sl_ind->slot_type);
 
   uint16_t slsch_pdu_length_max;
+  //tuanpm note
+  //need to check how many tx config list for multiple UE at syncUE
   tx_config->tx_config_list[0].tx_pscch_pssch_config_pdu.slsch_payload = mac->slsch_payload;
 
   NR_SL_UEs_t *UE_info = &mac->sl_info;
 
-  if (*(UE_info->list) == NULL) {
-    LOG_D(NR_MAC, "UE list is empty\n");
-    return is_resource_allocated;
+  //tuanpm add
+  NR_SL_UE_info_t *UE = NULL;
+  uint8_t nr_nearby = 2;
+
+  if (get_nrUE_params()->sync_ref) {
+    uint8_t sched_id = (frame % nr_nearby + 1);
+    UE = find_UE(mac, sched_id);
+    
+    if (!UE) {
+      LOG_I(NR_MAC, "UE_info->list[%d] is empty\n", sched_id);
+      return is_resource_allocated;
+    }
+  }else {
+    if ((frame % nr_nearby + 1) != mac->src_id) {
+      LOG_I(NR_MAC, "this frame isn't scheduled for mac->src_id = %d\n", mac->src_id);
+      return is_resource_allocated;
+    }
+    UE = UE_info->list[0];
   }
 
-  preprocess(mac, frame, slot, &feedback_frame, &feedback_slot, sl_bwp, configured_PSFCH);
+  //tuanpm note
+  //preprocess
+  preprocess(mac, frame, slot, &feedback_frame, &feedback_slot, sl_bwp, configured_PSFCH, UE);
 
-  SL_UE_iterator(UE_info->list, UE) {
+  //tuanpm remove
+  //SL_UE_iterator(UE_info->list, UE) {
     NR_mac_dir_stats_t *sl_mac_stats = &UE->mac_sl_stats.sl;
     NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
     sl_mac_stats->current_bytes = 0;
@@ -3474,7 +3543,8 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
     int8_t harq_id = sched_pssch->sl_harq_pid;
 
     if (sched_pssch->rbSize <= 0)
-      continue;
+      //continue;
+      return is_resource_allocated;
 
     NR_UE_sl_harq_t *cur_harq = NULL;
 
@@ -3498,19 +3568,26 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
     DevAssert(!cur_harq->is_waiting);
     /* retransmission or bytes to send */
     if (configured_PSFCH && ((cur_harq->round != 0) || (sched_ctrl->num_total_bytes > 0))) {
+      //tuanpm note
+      //bytes to send
       cur_harq->feedback_slot = feedback_slot;
       cur_harq->feedback_frame = feedback_frame;
       add_tail_nr_list(&sched_ctrl->feedback_sl_harq, harq_id);
       cur_harq->is_waiting = true;
-      LOG_D(NR_MAC, "%4d.%2d Sending Data; Expecting feedback at %4d.%2d\n", frame, slot, feedback_frame, feedback_slot);
+      LOG_I(NR_MAC, "%4d.%2d Sending Data; Expecting feedback at %4d.%2d\n", frame, slot, feedback_frame, feedback_slot);
     }
-    else
+    else 
       add_tail_nr_list(&sched_ctrl->available_sl_harq, harq_id);
     cur_harq->sl_harq_pid = harq_id;
+    LOG_D(NR_MAC, "cur_harq->sl_harq_pid %d\n", harq_id);
     /*
     The encoder checks for a change in ndi value everytime, since sci2 changes with every transmission,
     we oscillate the ndi value so the encoder treats the data as new data everytime.
     */
+    //tuanpm note
+    //This is a 1-bit flag in the DCI (Downlink Control Information) used to tell the receiver whether the data is new or a retransmission.
+    //If cur_harq->ndi is 0, it becomes 1
+    //If it's 1, it becomes 0
     cur_harq->ndi ^= 1;
 
     nr_schedule_slsch(mac, frame, slot, &mac->sci1_pdu, &mac->sci2_pdu, NR_SL_SCI_FORMAT_2A,
@@ -3611,6 +3688,8 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
 
             start_meas(&mac->rlc_data_req);
 
+//tuanpm mac, correct UE rnti to get rlc data req
+#if 0
             sdu_length = mac_rlc_data_req(0,
                                           mac->src_id,
                                           0,
@@ -3622,6 +3701,19 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
                                           (char *)pdu,
                                           sl_sch_subheader->SRC,
                                           sl_sch_subheader->DST);
+#else
+	    sdu_length = mac_rlc_data_req(0,
+                                          UE->uid,
+                                          0,
+                                          frame,
+                                          ENB_FLAG_NO,
+                                          MBMS_FLAG_NO,
+                                          lcid,
+                                          ndata,
+                                          (char *)pdu,
+                                          sl_sch_subheader->SRC,
+                                          sl_sch_subheader->DST);
+#endif
             stop_meas(&mac->rlc_data_req);
             AssertFatal(buflen_remain >= sdu_length, "In %s: LCID = 0x%02x RLC has segmented %d bytes but MAC has max %d remaining bytes\n",
                         __FUNCTION__,
@@ -3742,7 +3834,8 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
     // mark UE as scheduled
     sched_pssch->rbSize = 0;
     is_resource_allocated = true;
-  }
+    *uid = UE->uid; 
+  //}
   return is_resource_allocated;
 }
 
@@ -3800,6 +3893,8 @@ uint8_t nr_ue_sl_psbch_scheduler(nr_sidelink_indication_t *sl_ind,
   LOG_D(NR_MAC,"[UE%d] SL-PSBCH SCHEDULER: Frame:SLOT %d:%d, slot_type:%d\n",
                                       sl_ind->module_id, frame, slot,sl_ind->slot_type);
 
+  //tuanpm note
+  //check is slot use for receiving ssb
   is_psbch_rx_slot = sl_determine_if_SSB_slot(frame, slot, slots_per_frame,
                                               &sl_mac_params->rx_sl_bch,
                                               sl_ind->slot_type);
@@ -3822,6 +3917,8 @@ uint8_t nr_ue_sl_psbch_scheduler(nr_sidelink_indication_t *sl_ind,
   }
   if (!is_psbch_rx_slot) {
 
+    //tuanpm note
+    //is slot use for transmitting ssb
     is_psbch_tx_slot = sl_determine_if_SSB_slot(frame, slot, slots_per_frame,
                                                 &sl_mac_params->tx_sl_bch,
                                                 sl_ind->slot_type);
@@ -3893,11 +3990,15 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
   sl_nr_phy_config_request_t *sl_cfg = &sl_mac->sl_phy_config.sl_config_req;
 
   uint8_t mu = sl_cfg->sl_bwp_config.sl_scs;
+  // slots_per_frame = 20 slots
   uint8_t slots_per_frame = nr_slots_per_frame[mu];
 
   NR_UE_SL_SCHED_LOCK(&mac->sl_sched_lock);
 
   //Adjust indices as new timing is acquired
+  //tuanpm note:
+  //sync UE  : only adjust once time in slot 0 (when it process initialization)
+  //nearby UE: only adjust once time when it received sl-ssb
   if (sl_mac->adjust_timing) {
     sl_adjust_indices_based_on_timing(sl_ind->frame_rx, sl_ind->slot_rx,
                                       sl_ind->frame_tx, sl_ind->slot_tx,
@@ -3921,6 +4022,11 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
 
   bool tx_allowed=true,rx_allowed=true;
   if (mac->sl_tx_res_pool && mac->sl_tx_res_pool->ext1 && mac->sl_tx_res_pool->ext1->sl_TimeResource_r16) {
+     //tuanpm note
+     //sl_tx_period = 8*8 - 4 = 60 slots
+     //slot_mod_period is block index of 8bits in sl_TimeResource_r16->buf that represents for slot_tx
+     //check the bit represents for slot in block of 8bits
+     //it bit = 0 -> slot isn't sl-tx slot -> mark tx_allowed = false
      int sl_tx_period = 8*mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->size - mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->bits_unused;
      int slot_mod_period = sl_ind->slot_tx%sl_tx_period;
      uint8_t mask = mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->buf[slot_mod_period>>3];
@@ -3931,8 +4037,12 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
   frame_slot.frame = frame;
   frame_slot.slot = slot;
 
+  //tuanpm note
+  //bcz we ran simulation so we can fix the resouce lists and remove carrier sensing code
   sl_resource_info_t *resource = NULL;
   if (mac->sl_candidate_resources && mac->sl_candidate_resources->size > 0 && sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
+    //tuanpm note
+    //get resource from list candidate resource that created from carrier sensing and random selection
     LOG_D(NR_MAC, "%4d.%2d sl_candidate_resources %p size %ld, capacity %ld slot_type %d\n", frame, slot, mac->sl_candidate_resources, mac->sl_candidate_resources->size, mac->sl_candidate_resources->capacity, sl_ind->slot_type);
     resource = get_resource_element(mac->sl_candidate_resources, frame_slot);
     if (resource) {
@@ -3956,6 +4066,9 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
   uint16_t p_prime_rsvp_tx = time_to_slots(mu, sl_tx_params->resel_counter);
   static int8_t is_rsrc_selected = false;
 
+  //tuanpm note
+  //sl_AllowedResourceSelectionConfig = 3 -> 
+  //rsc_selection_method = c4 ( full sensing+random selection allowed)
   if (mac->rsc_selection_method == c1 ||
       mac->rsc_selection_method == c4 ||
       mac->rsc_selection_method == c5 ||
@@ -3963,8 +4076,15 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     LOG_D(NR_MAC, "%4d.%2d is_rsrc_selected %d, reselection_timer %d, p_prime_rsvp_tx %d, slot_type %d\n",
           frame, slot, is_rsrc_selected, mac->reselection_timer, p_prime_rsvp_tx, sl_ind->slot_type);
     if(is_rsrc_selected && (sl_ind->slot_type == 2) && (mac->reselection_timer < p_prime_rsvp_tx)) {
+      //if resource is selected, slot type Tx and timer counter < p_prime_rsvp_tx 
+      // -> increase counter, don't trigger update resource lists
       mac->reselection_timer++;
     } else if (sl_ind->slot_type == 2) {
+
+      //if resource isn't selected, and timer couter < p_prime_rsvp_tx 
+      //->get candidate resource lists
+      //else
+      //-> reset timer
       if (mac->reselection_timer < p_prime_rsvp_tx) {
         mac->sl_candidate_resources = get_candidate_resources(&frame_slot, mac, &mac->sl_sensing_data, &mac->sl_transmit_history);
         if (mac->sl_candidate_resources) {
@@ -3983,8 +4103,13 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
      int sl_rx_period = 8*mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->size - mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->bits_unused;
      int slot_mod_period = sl_ind->slot_rx%sl_rx_period;
      uint8_t mask = mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->buf[slot_mod_period>>3];
+     //tuanpm note
+     //mark rx_allowed is false if slot is not sl-rx slot
      if (((1<<slot_mod_period) % mask) == 0) rx_allowed=false;
   }
+
+  //tuanpm note
+  //get info of previous slot
   if (sl_ind->slot_type==SIDELINK_SLOT_TYPE_TX || sl_ind->phy_data==NULL) rx_allowed=false;
   static uint16_t prev_slot = 0;
   NR_SL_PSFCH_Config_r16_t *sl_psfch_config = mac->sl_tx_res_pool->sl_PSFCH_Config_r16 ? mac->sl_tx_res_pool->sl_PSFCH_Config_r16->choice.setup : NULL;
@@ -3992,6 +4117,7 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
   long psfch_period = (sl_psfch_config && sl_psfch_config->sl_PSFCH_Period_r16)
                       ? psfch_periods[*sl_psfch_config->sl_PSFCH_Period_r16] : 0;
 
+  //schedule for rx pscch
   if ((prev_slot != slot) && rx_allowed && !is_psbch_slot) {
       frameslot_t fs;
       fs.frame = frame;
@@ -4009,16 +4135,19 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
   if (mac->is_synced && !is_psbch_slot && tx_allowed && sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
     //Check if reserved slot or a sidelink resource configured in Rx/Tx resource pool timeresource bitmap
     sl_resource_info_t *resource_p = NULL; // TODO: After fixing the resource allocation code, the resource variable should have the valid assigned resources
-    bool is_resource_allocated = nr_ue_sl_pssch_scheduler(mac, sl_ind, mac->sl_bwp, mac->sl_tx_res_pool, &tx_config, resource_p, &tti_action);
+    int uid = -1;
+    bool is_resource_allocated = nr_ue_sl_pssch_scheduler(mac, sl_ind, mac->sl_bwp, mac->sl_tx_res_pool, &tx_config, resource_p, &tti_action, &uid);
+    LOG_I(NR_MAC, "%4d.%2d is_resource_allocated %d, uid %d\n", frame, slot, is_resource_allocated, uid);
     if (is_resource_allocated && mac->sci2_pdu.csi_req) {
       nr_ue_sl_csi_rs_scheduler(mac, mu, mac->sl_bwp, &tx_config, NULL, &tti_action);
       LOG_D(NR_MAC, "%4d.%2d Scheduling CSI-RS\n", frame, slot);
     }
-    bool is_feedback_slot = mac->sl_tx_res_pool->sl_PSFCH_Config_r16 ? is_feedback_scheduled(mac, frame, slot) : false;
+    bool is_feedback_slot = mac->sl_tx_res_pool->sl_PSFCH_Config_r16 ? is_feedback_scheduled(mac, frame, slot, uid) : false;
     if (is_resource_allocated && is_feedback_slot && mac->sl_tx_res_pool->sl_PSFCH_Config_r16->choice.setup) {
       if (is_feedback_slot) {
-        nr_ue_sl_psfch_scheduler(mac, frame, slot, psfch_period, sl_ind, mac->sl_bwp, &tx_config, &tti_action);
-        reset_sched_psfch(mac, frame, slot);
+	LOG_I(NR_MAC, "%4d.%2d Scheduling PSFCH\n", frame, slot);
+        nr_ue_sl_psfch_scheduler(mac, frame, slot, psfch_period, sl_ind, mac->sl_bwp, &tx_config, &tti_action, uid);
+        reset_sched_psfch(mac, frame, slot, uid);
       }
     }
   }
@@ -4066,7 +4195,8 @@ void nr_ue_sl_psfch_scheduler(NR_UE_MAC_INST_t *mac,
                               nr_sidelink_indication_t *sl_ind,
                               const NR_SL_BWP_ConfigCommon_r16_t *sl_bwp,
                               sl_nr_tx_config_request_t *tx_config,
-                              uint8_t *config_type) {
+                              uint8_t *config_type,
+			      uint16_t uid) {
   int num_psfch_symbols = 0;
   if (psfch_period == 1) num_psfch_symbols = 3;
   else if (psfch_period == 2 || psfch_period == 4) {
@@ -4083,7 +4213,7 @@ void nr_ue_sl_psfch_scheduler(NR_UE_MAC_INST_t *mac,
   sl_nr_tx_rx_config_psfch_pdu_t *psfch_pdu_list = tx_config->tx_config_list[0].tx_pscch_pssch_config_pdu.psfch_pdu_list;
   int k = 0;
   for (int i = 0; i < (n_ul_slots_period * num_subch); i++) {
-    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[0]->UE_sched_ctrl.sched_psfch[i];
+    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[uid]->UE_sched_ctrl.sched_psfch[i];
     LOG_D(NR_MAC,"frame.slot: feedback %4d.%2d, current (%4d.%2d)\n",
           sched_psfch->feedback_frame, sched_psfch->feedback_slot, frame, slot);
           
@@ -4478,26 +4608,34 @@ int get_physical_sl_pool(NR_UE_MAC_INST_t *mac, BIT_STRING_t *sl_time_rsrc, BIT_
   */
   sl_nr_ue_mac_params_t *sl_mac = mac->SL_MAC_PARAMS;
   uint8_t mu = get_softmodem_params()->numerology;
+  // n_slots_frame = 20
   int n_slots_frame = nr_slots_per_frame[mu]; // tdd pattern len
   NR_TDD_UL_DL_Pattern_t *tdd = &sl_mac->sl_TDD_config->pattern1;
+  //ul_slots_period = 4
   int ul_slots_period = tdd ? tdd->nrofUplinkSlots + (tdd->nrofUplinkSymbols > 0 ? 1 : 0) : n_slots_frame;
-  LOG_D(NR_MAC, "n_slots_frame %d, get_nb_periods_per_frame(tdd->dl_UL_TransmissionPeriodicity) %d\n", n_slots_frame, get_nb_periods_per_frame(tdd->dl_UL_TransmissionPeriodicity));
+  LOG_I(NR_MAC, "n_slots_frame %d, get_nb_periods_per_frame(tdd->dl_UL_TransmissionPeriodicity) %d\n", n_slots_frame, get_nb_periods_per_frame(tdd->dl_UL_TransmissionPeriodicity));
+  //nr_slots_period  = 10
   const int nr_slots_period = tdd ? n_slots_frame / get_nb_periods_per_frame(tdd->dl_UL_TransmissionPeriodicity) : n_slots_frame;
   LOG_D(NR_RRC, "This is the nr_slots_period %d, ul_slots_period %d, mac->sl_bitmap.bits_unused %d size %ld, phy_bitmap size %ld\n",
         nr_slots_period, ul_slots_period, sl_time_rsrc->bits_unused, sl_time_rsrc->size, phy_sl_bitmap->size);
 
   int tdd_pattern_len = nr_slots_period;
+  // in case TX: sl_bitmap_num_bits = (8*8) -4 = 60
   int8_t sl_bitmap_num_bits = ((sl_time_rsrc->size << 3) - sl_time_rsrc->bits_unused);
+  // phy_sl_bits = 60 + 60*(10-4)/ = 150
   int phy_sl_bits = sl_bitmap_num_bits + (sl_bitmap_num_bits / ul_slots_period * (nr_slots_period - ul_slots_period));
   AssertFatal(ul_slots_period > 0, "No UL slot found in the given TDD pattern");
   AssertFatal(sl_bitmap_num_bits % ul_slots_period == 0, "SL bit map size should be multiple of number of UL slots in the TDD pattern");
   AssertFatal(sl_bitmap_num_bits > tdd_pattern_len, "SL bit map size %ld should be greater than or equal to the TDD pattern size %d", sl_time_rsrc->size, tdd_pattern_len);
 
-#ifdef BITMAP_DEBUG
+  //sl_time_rsrc was filled from func prepare_NR_SL_ResourcePool
+  //if tx-pool, sl_time_rsrc->buf[0->8] = {0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0}
+  //if rx-pool, sl_time_rsrc->buf[0->8] = {0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x00)
+//#ifdef BITMAP_DEBUG
   for (int k = 0; k < sl_time_rsrc->size; k++) {
-    LOG_D(NR_MAC, "sl_bitmap %2x\n", sl_time_rsrc->buf[k]);
+    LOG_I(NR_MAC, "sl_bitmap %2x\n", sl_time_rsrc->buf[k]);
   }
-#endif
+//#endif
 
   int tdd_bit_idx = 0;
   bool is_UL = 0;
@@ -4540,11 +4678,23 @@ int get_physical_sl_pool(NR_UE_MAC_INST_t *mac, BIT_STRING_t *sl_time_rsrc, BIT_
   } while (tdd_bit_idx != (tdd_pattern_len));
   AssertFatal(phy_sl_bit_pos == phy_sl_bits,  "Physical bitmap length and increment counter are not matching!!!");
 
-#ifdef BITMAP_DEBUG
+//#ifdef BITMAP_DEBUG
   for (int i = 0; i < (phy_sl_bit_pos + 7) >> 3; i++) {
-    LOG_D(NR_MAC, "phy_sl_bitmap[%d] %2x\n", i, phy_sl_bitmap->buf[i]);
+    LOG_I(NR_MAC, "phy_sl_bitmap[%d] %2x\n", i, phy_sl_bitmap->buf[i]);
   }
-#endif
+//#endif
+
+  //tuanpm note
+  //sync UE phy bitmap
+  //in case phy tx bitmap will be: 0000.0011 11|00.0000 0000|.0000 0011.11|00 ....
+  //        phy rx bitmap will be: 0000.0000 00|00.0000 1111|.0000 0000.00|00 ....
+  //so sl time periodic is 10 slots, after one sl tx trans, will be one rx trans
+  //
+  //nearby UE phy bitmap
+  //
+  //in case phy tx bitmap will be: 0000.0000 00|00.0000 1111|.0000 0000.00|00 ....
+  //        phy rx bitmap will be: 0000.0011 11|00.0000 0000|.0000 0011.11|00 ....
+  //so sl time periodic is 10 slots, after one sl rx trans, will be one tx trans
 
   return phy_sl_bit_pos;
 }

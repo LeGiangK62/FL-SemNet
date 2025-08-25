@@ -1047,6 +1047,8 @@ void nr_rlc_add_drb(int rnti, int drb_id, const NR_RLC_BearerConfig_t *rlc_Beare
 
 void nr_rlc_add_drb_sl(int srcid, int drb_id, const NR_SL_RLC_BearerConfig_r16_t *rlc_BearerConfig)
 {
+//tuanpm rlc add drb sl for all connected UEs
+#if 0
   switch (rlc_BearerConfig->sl_RLC_Config_r16->present) {
   case NR_SL_RLC_Config_r16_PR_sl_AM_RLC_r16:
     add_drb_am_sl(srcid, drb_id, rlc_BearerConfig);
@@ -1060,6 +1062,25 @@ void nr_rlc_add_drb_sl(int srcid, int drb_id, const NR_SL_RLC_BearerConfig_r16_t
     exit(1);
   }
   LOG_I(RLC, "%s:%s:%d: added SL_DRB %d to UE with SRCID 0x%x\n", __FILE__, __FUNCTION__, __LINE__, drb_id,srcid);
+#else
+  for (uint8_t ueid = 0; ueid < MAX_SL_UE_CONNECTIONS; ++ueid) {
+    if (ueid == srcid) continue;
+
+    switch (rlc_BearerConfig->sl_RLC_Config_r16->present) {
+    case NR_SL_RLC_Config_r16_PR_sl_AM_RLC_r16:
+      add_drb_am_sl(ueid, drb_id, rlc_BearerConfig);
+      break;
+    case NR_SL_RLC_Config_r16_PR_sl_UM_RLC_r16:
+      add_drb_um_sl(ueid, drb_id, rlc_BearerConfig);
+      break;
+    default:
+      LOG_E(RLC, "%s:%d:%s: fatal: unhandled DRB type\n",
+            __FILE__, __LINE__, __FUNCTION__);
+      exit(1);
+    }
+    LOG_I(RLC, "%s:%s:%d: added SL_DRB %d to UE with SRCID 0x%x\n", __FILE__, __FUNCTION__, __LINE__, drb_id, ueid);
+  }
+#endif
 }
 /* Dummy function due to dependency from LTE libraries */
 rlc_op_status_t rrc_rlc_config_asn1_req (const protocol_ctxt_t   * const ctxt_pP,

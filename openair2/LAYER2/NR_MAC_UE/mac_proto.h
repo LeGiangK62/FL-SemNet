@@ -548,7 +548,8 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
                               const NR_SL_ResourcePool_r16_t *sl_res_pool,
                               sl_nr_tx_config_request_t *tx_config,
                               sl_resource_info_t *resource,
-                              uint8_t *config_type);
+                              uint8_t *config_type,
+			      int *uid);
 
 void nr_ue_sl_pscch_rx_scheduler(nr_sidelink_indication_t *sl_ind,
                                  const NR_SL_BWP_ConfigCommon_r16_t *sl_bwp,
@@ -581,7 +582,8 @@ void nr_ue_sl_psfch_scheduler(NR_UE_MAC_INST_t *mac,
                               nr_sidelink_indication_t *sl_ind,
                               const NR_SL_BWP_ConfigCommon_r16_t *sl_bwp,
                               sl_nr_tx_config_request_t *tx_config,
-                              uint8_t *config_type);
+                              uint8_t *config_type,
+			      uint16_t uid);
 
 void config_pscch_pdu_rx(sl_nr_rx_config_pscch_pdu_t *nr_sl_pscch_pdu,
                          const NR_SL_BWP_ConfigCommon_r16_t *sl_bwp,
@@ -635,24 +637,24 @@ int find_current_slot_harqs(frame_t frame, sub_frame_t slot, NR_SL_UE_sched_ctrl
 
 uint8_t sl_num_slsch_feedbacks(NR_UE_MAC_INST_t *mac);
 
-bool is_feedback_scheduled(NR_UE_MAC_INST_t *mac, int frameP,int slotP);
+bool is_feedback_scheduled(NR_UE_MAC_INST_t *mac, int frameP,int slotP, int uid);
 
 uint16_t sl_get_num_subch(NR_SL_ResourcePool_r16_t *rpool);
 
-void fill_psfch_params_tx(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx_ind, long psfch_period, uint16_t sched_frame, uint16_t sched_slot, uint8_t ack_nack, psfch_params_t *psfch_params, const int nr_slots_frame, int psfch_index);
+void fill_psfch_params_tx(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx_ind, long psfch_period, uint16_t sched_frame, uint16_t sched_slot, uint8_t ack_nack, psfch_params_t *psfch_params, const int nr_slots_frame, int psfch_index, uint16_t src_id);
 
 void fill_psfch_params_rx(sl_nr_rx_config_request_t *rx_config, sl_nr_tx_rx_config_psfch_pdu_t *psfch_pdu, psfch_params_t *psfch_params, NR_UE_sl_harq_t *cur_harq, NR_UE_MAC_INST_t *mac, long psfch_period, const uint16_t slot);
 
 void configure_psfch_params_rx(int module_idP, NR_UE_MAC_INST_t *mac, sl_nr_rx_config_request_t *rx_config);
 
-void reset_sched_psfch(NR_UE_MAC_INST_t *mac, int frameP,int slotP);
+void reset_sched_psfch(NR_UE_MAC_INST_t *mac, int frameP,int slotP, uint16_t uid);
 
 void handle_nr_ue_sl_harq(module_id_t mod_id, frame_t frame, sub_frame_t slot, sl_nr_slsch_pdu_t *rx_slsch_pdu, uint16_t src_id);
 
 void abort_nr_ue_sl_harq(NR_UE_MAC_INST_t *mac, int8_t harq_pid, NR_SL_UE_info_t *UE_info);
 
 int nr_ue_sl_acknack_scheduling(NR_UE_MAC_INST_t *mac, sl_nr_rx_indication_t *rx_ind,
-                                long psfch_period, uint16_t frame, uint16_t slot, const int nr_slots_frame);
+                                long psfch_period, uint16_t frame, uint16_t slot, const int nr_slots_frame, uint16_t src_id);
 
 int get_feedback_frame_slot(NR_UE_MAC_INST_t *mac, NR_TDD_UL_DL_Pattern_t *tdd,
                             uint8_t feedback_offset, uint8_t psfch_min_time_gap,

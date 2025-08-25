@@ -181,10 +181,13 @@ void nr_ue_init_mac(module_id_t module_idP, ueinfo_t* ueinfo)
     mac->src_id = ueinfo->srcid;
     LOG_D(NR_MAC, "srcid %d\n", ueinfo->srcid);
   }
+  //tuanpm MAC init
 
   AssertFatal((get_nrUE_params()->mcs >= 0 && get_nrUE_params()->mcs <= 28), "MCS must be 1 to 28!!!");
+
+#if 0
   int k = 0;
-  for (int i = 0; i < CUR_SL_UE_CONNECTIONS + 1; i++) {
+  for (int i = 0; i < CUR_SL_UE_CONNECTIONS; i++) {
     if (mac->src_id == i)
 	  continue;
     mac->sl_info.list[k] = calloc(1, sizeof(NR_SL_UE_info_t));
@@ -200,6 +203,23 @@ void nr_ue_init_mac(module_id_t module_idP, ueinfo_t* ueinfo)
     create_nr_list(&UE_sched_ctrl->retrans_sl_harq, 16);
     k++;
   }
+#else
+  for (int i = 0; i < MAX_SL_UE_CONNECTIONS+1; i++) {
+    if (mac->src_id == i)
+          continue;
+    mac->sl_info.list[i] = calloc(1, sizeof(NR_SL_UE_info_t));
+    mac->sl_info.list[i]->uid = i;
+    NR_SL_UE_sched_ctrl_t *UE_sched_ctrl = &mac->sl_info.list[i]->UE_sched_ctrl;
+    UE_sched_ctrl->rx_csi_report.RI = 0;
+    UE_sched_ctrl->rx_csi_report.CQI = 0;
+    UE_sched_ctrl->sl_max_mcs = get_nrUE_params()->mcs;
+    create_nr_list(&UE_sched_ctrl->available_sl_harq, 16);
+    for (int harq = 0; harq < 16; harq++)
+      add_tail_nr_list(&UE_sched_ctrl->available_sl_harq, harq);
+    create_nr_list(&UE_sched_ctrl->feedback_sl_harq, 16);
+    create_nr_list(&UE_sched_ctrl->retrans_sl_harq, 16);
+  }
+#endif
 }
 
 void nr_ue_mac_default_configs(NR_UE_MAC_INST_t *mac)

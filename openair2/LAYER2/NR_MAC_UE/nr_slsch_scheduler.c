@@ -90,22 +90,28 @@ void handle_nr_ue_sl_harq(module_id_t mod_id,
                           uint16_t src_id)
 {
   NR_UE_MAC_INST_t *mac = get_mac_inst(mod_id);
+   LOG_I(NR_MAC, "tuanpm handle_nr_ue_sl_harq\n");
   NR_UE_SL_SCHED_LOCK(&mac->sl_sched_lock);
+//tuanpm get UE sl_info
+#if 0
   NR_SL_UE_info_t **UE_SL_temp = (NR_SL_UE_info_t **)&mac->sl_info.list, *UE;
   // TODO: update for multiple UEs
   UE=*(UE_SL_temp);
+#else
+  NR_SL_UE_info_t *UE = find_UE(mac, src_id);
+#endif
   uint8_t num_ack_rcvd = rx_slsch_pdu->num_acks_rcvd;
 
   NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
   NR_UE_sl_harq_t **matched_harqs = (NR_UE_sl_harq_t **) calloc(sched_ctrl->feedback_sl_harq.len, sizeof(NR_UE_sl_harq_t *));
   int k = find_current_slot_harqs(frame, slot, sched_ctrl, matched_harqs);
-  LOG_D(NR_MAC, "Found %d matching HARQ processes vs. num. of received acks %d\n", k, num_ack_rcvd);
+  LOG_I(NR_MAC, "Found %d matching HARQ processes vs. num. of received acks %d\n", k, num_ack_rcvd);
   for (int i = 0; i < num_ack_rcvd; i++) {
     uint8_t ack_nack = rx_slsch_pdu->ack_nack_rcvd[i];
     uint8_t rx_harq_id = matched_harqs[i]->sl_harq_pid;
     NR_SL_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
     int8_t harq_pid = sched_ctrl->feedback_sl_harq.head;
-    LOG_D(NR_MAC, "Comparing %4u.%2u rx_harq_id vs feedback harq_pid = %d %d\n", frame, slot, rx_harq_id, harq_pid);
+    LOG_I(NR_MAC, "Comparing %4u.%2u rx_harq_id vs feedback harq_pid = %d %d\n", frame, slot, rx_harq_id, harq_pid);
     while (rx_harq_id != harq_pid || harq_pid < 0) {
       LOG_W(NR_MAC,
             "Unexpected SLSCH HARQ PID %d (have %d) for src id %4d\n",
@@ -124,6 +130,7 @@ void handle_nr_ue_sl_harq(module_id_t mod_id,
         abort_nr_ue_sl_harq(mac, harq_pid, UE);
       } else {
         sched_ctrl->sl_harq_processes[harq_pid].round++;
+	LOG_I(NR_MAC, "tuanpm handle_nr_ue_sl_harq add harq_pid %d to retrans_sl_harq\n", harq_pid);
         add_tail_nr_list(&sched_ctrl->retrans_sl_harq, harq_pid);
       }
       harq_pid = sched_ctrl->feedback_sl_harq.head;
@@ -152,7 +159,7 @@ void handle_nr_ue_sl_harq(module_id_t mod_id,
       abort_nr_ue_sl_harq(mac, harq_pid, UE);
     } else {
       harq->round++;
-      LOG_D(NR_MAC,
+      LOG_I(NR_MAC,
             "%4u.%2u Slharq id %d crc failed for src id %4d\n",
             frame,
             slot,
@@ -310,7 +317,7 @@ void nr_schedule_slsch(NR_UE_MAC_INST_t *mac, int frameP, int slotP, nr_sci_pdu_
   uint16_t num_subch = sl_get_num_subch(mac->sl_tx_res_pool);
   bool is_feedback_slot = false;
   for (int i = 0; i < (n_ul_slots_period * num_subch); i++) {
-    SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[0]->UE_sched_ctrl.sched_psfch[i];
+    SL_sched_feedback_t  *sched_psfch = &UE->UE_sched_ctrl.sched_psfch[i];
     if (slotP == sched_psfch->feedback_slot) {
         LOG_D(NR_MAC, "%4d.%2d i = %d sched_psfch %p feedback slot %d\n", frameP, slotP, i, sched_psfch, sched_psfch->feedback_slot);
         is_feedback_slot = true;
