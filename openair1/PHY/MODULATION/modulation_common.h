@@ -53,6 +53,52 @@ void nr_normal_prefix_mod(c16_t *txdataF, c16_t *txdata, uint8_t nsymb, const NR
 
 void do_OFDM_mod(c16_t **txdataF, c16_t **txdata, uint32_t frame,uint16_t next_slot, LTE_DL_FRAME_PARMS *frame_parms);
 
+#include <fftw3.h>
+
+typedef struct nr_fft_interface_type {
+   uint16_t fft_size;
+   int direction;
+   fftw_complex *source_data;
+   fftw_complex *sink_data;
+   fftw_plan *plan;
+} nr_fft_interface_type;
+
+void nr_ofdm_modulation(
+   const NR_DL_FRAME_PARMS *carrier_config,
+   nr_fft_interface_type *nr_fft_interface,
+   const uint8_t time_domain_fraction,
+   const uint8_t frequency_domain_fraction,
+   const c16_t *input,
+   c16_t *output
+);
+
+void nr_ofdm_demodulation(
+   const NR_DL_FRAME_PARMS *carrier_config,
+   nr_fft_interface_type *nr_fft_interface,
+   const uint8_t time_domain_fraction,
+   const uint8_t frequency_domain_fraction,
+   const c16_t *input,
+   c16_t *output
+);
+
+void init_nr_fft_interface(
+	nr_fft_interface_type *interface, 
+	const NR_DL_FRAME_PARMS *params, 
+	int direction
+);
+
+void free_nr_fft_interface(nr_fft_interface_type *interface);
+
+int nr_fft_core(
+   nr_fft_interface_type *nr_fft_interface,
+   const uint16_t symbol_count,
+   const uint16_t cyclic_prefix_count,
+   const uint16_t symbol_offset,
+   const uint8_t time_domain_fraction,
+   const uint8_t frequency_domain_fraction,
+   const c16_t *input,
+   c16_t *output
+);
 
 /** @}*/
 #endif

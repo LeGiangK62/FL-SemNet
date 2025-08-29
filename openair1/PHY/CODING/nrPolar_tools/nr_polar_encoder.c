@@ -353,11 +353,12 @@ static inline void polar_rate_matching(const t_nrPolar_params *polarParams,void 
   if (polarParams->i_bil == 1) {
     nr_polar_rm_interleaving_cb(out, out, polarParams->encoderLength);
   }
-  // handle remaining bits which do not fill a full group
-  for(i=i*polarParams->groupsize; i<polarParams->encoderLength; i++) {
-    uint8_t pi = polarParams->rate_matching_pattern[i];
-    ((uint8_t *)out)[i>>3] |= ( ((((uint8_t *)in)[pi >> 3] >> (pi & 7)) & 1) << (i&7));
-  }
+  
+  // // handle remaining bits which do not fill a full group
+  // for(i=i*polarParams->groupsize; i<polarParams->encoderLength; i++) {
+  //   uint8_t pi = polarParams->rate_matching_pattern[i];
+  //   ((uint8_t *)out)[i>>3] |= ( ((((uint8_t *)in)[pi >> 3] >> (pi & 7)) & 1) << (i&7));
+  // }
 }
 
 void build_polar_tables(t_nrPolar_params *polarParams) {

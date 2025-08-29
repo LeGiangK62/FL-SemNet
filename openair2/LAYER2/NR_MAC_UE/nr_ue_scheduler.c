@@ -2730,7 +2730,8 @@ int nr_ue_get_sdu_mac_ce_pre(module_id_t module_idP,
                       uint8_t gNB_index,
                       uint8_t *ulsch_buffer,
                       uint16_t buflen,
-                      NR_UE_MAC_CE_INFO *mac_ce_p) {
+                      NR_UE_MAC_CE_INFO *mac_ce_p,
+                      nr_intf_type_t intf_type) {
   NR_UE_MAC_INST_t *mac = get_mac_inst(module_idP);
 
   int num_lcg_id_with_data = 0;
@@ -2767,7 +2768,7 @@ int nr_ue_get_sdu_mac_ce_pre(module_id_t module_idP,
                 "Inconsistent BSR Trigger=%d !\n",
                 mac->BSR_reporting_active);
 
-    uint8_t size_bsr = get_softmodem_params()->sl_mode ? sizeof(NR_SL_BSR_SHORT) : sizeof(NR_BSR_SHORT);
+    uint8_t size_bsr = (intf_type == PC5) ? sizeof(NR_SL_BSR_SHORT) : sizeof(NR_BSR_SHORT);
     //A Regular or Periodic BSR can only be sent if TBS is sufficient as transmitting only a BSR is not allowed if UE has data to transmit
     if (num_lcg_id_with_data <= 1) {
       if (buflen >= (size_bsr + sizeof(NR_MAC_SUBHEADER_FIXED) + 1)) {
@@ -3001,7 +3002,7 @@ uint8_t nr_ue_get_sdu(module_id_t module_idP,
   uint8_t *pdu = ulsch_buffer;
 
   //nr_ue_get_sdu_mac_ce_pre updates all mac_ce related header field related to length
-  mac_ce_p->tot_mac_ce_len = nr_ue_get_sdu_mac_ce_pre(module_idP, CC_id, frameP, subframe, gNB_index, ulsch_buffer, buflen, mac_ce_p);
+  mac_ce_p->tot_mac_ce_len = nr_ue_get_sdu_mac_ce_pre(module_idP, CC_id, frameP, subframe, gNB_index, ulsch_buffer, buflen, mac_ce_p, UU);
   mac_ce_p->total_mac_pdu_header_len = mac_ce_p->tot_mac_ce_len;
 
   LOG_D(NR_MAC, "In %s: [UE %d] [%d.%d] process UL transport block at with size TBS = %d bytes \n", __FUNCTION__, module_idP, frameP, subframe, buflen);
@@ -3294,7 +3295,7 @@ static void nr_store_slsch_buffer(NR_UE_MAC_INST_t *mac, frame_t frame, sub_fram
     sched_ctrl->sl_pdus_total = 0;
 
     const int lcid = 4;
-    sched_ctrl->rlc_status[lcid] = mac_rlc_status_ind(0, mac->src_id, 0, frame, slot, ENB_FLAG_NO, MBMS_FLAG_NO, 4, 0, 0);
+    sched_ctrl->rlc_status[lcid] = mac_rlc_status_ind(0, mac->src_id, 0, frame, slot, ENB_FLAG_NO, MBMS_FLAG_NO, 4, mac->src_id, UE->uid);
 
     if (sched_ctrl->rlc_status[lcid].bytes_in_buffer == 0)
         continue;
@@ -3449,7 +3450,7 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
 
   if (slot < 10 && !get_nrUE_params()->sync_ref) return is_resource_allocated;
 
-  LOG_D(NR_MAC,"[UE%d] SL-PSSCH SCHEDULER: Frame:SLOT %d:%d, slot_type:%d\n",
+  LOG_I(NR_MAC,"[UE%d] SL-PSSCH SCHEDULER: Frame:SLOT %d:%d, slot_type:%d\n",
         sl_ind->module_id, frame, slot,sl_ind->slot_type);
 
   uint16_t slsch_pdu_length_max;
@@ -3619,8 +3620,8 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
                                           lcid,
                                           ndata,
                                           (char *)pdu,
-                                          0,
-                                          0);
+                                          sl_sch_subheader->SRC,
+                                          sl_sch_subheader->DST);
             stop_meas(&mac->rlc_data_req);
             AssertFatal(buflen_remain >= sdu_length, "In %s: LCID = 0x%02x RLC has segmented %d bytes but MAC has max %d remaining bytes\n",
                         __FUNCTION__,
@@ -3668,7 +3669,7 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
             mac_ce_p->total_mac_pdu_header_len = total_mac_pdu_header_len;
 
             //nr_ue_get_sdu_mac_ce_pre updates all mac_ce related header field related to length
-            mac_ce_p->tot_mac_ce_len = nr_ue_get_sdu_mac_ce_pre(0, 0, frame, slot, 0, pdu, buflen, mac_ce_p);
+            mac_ce_p->tot_mac_ce_len = nr_ue_get_sdu_mac_ce_pre(0, 0, frame, slot, 0, pdu, buflen, mac_ce_p, PC5);
             buflen_remain -= mac_ce_p->tot_mac_ce_len;
             pdu += mac_ce_p->tot_mac_ce_len;
             LOG_D(NR_PHY, "buflen_remain %d, sdu_length_total %d, total_mac_pdu_header_len %d, adding tot_mac_ce_len %d, \n", buflen_remain, mac_ce_p->sdu_length_total, mac_ce_p->total_mac_pdu_header_len, mac_ce_p->tot_mac_ce_len);
@@ -4005,9 +4006,10 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
       prev_slot = slot;
   }
 
-  if (resource && mac->is_synced && !is_psbch_slot && tx_allowed && sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
+  if (mac->is_synced && !is_psbch_slot && tx_allowed && sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
     //Check if reserved slot or a sidelink resource configured in Rx/Tx resource pool timeresource bitmap
-    bool is_resource_allocated = nr_ue_sl_pssch_scheduler(mac, sl_ind, mac->sl_bwp, mac->sl_tx_res_pool, &tx_config, resource, &tti_action);
+    sl_resource_info_t *resource_p = NULL; // TODO: After fixing the resource allocation code, the resource variable should have the valid assigned resources
+    bool is_resource_allocated = nr_ue_sl_pssch_scheduler(mac, sl_ind, mac->sl_bwp, mac->sl_tx_res_pool, &tx_config, resource_p, &tti_action);
     if (is_resource_allocated && mac->sci2_pdu.csi_req) {
       nr_ue_sl_csi_rs_scheduler(mac, mu, mac->sl_bwp, &tx_config, NULL, &tti_action);
       LOG_D(NR_MAC, "%4d.%2d Scheduling CSI-RS\n", frame, slot);
@@ -4084,6 +4086,7 @@ void nr_ue_sl_psfch_scheduler(NR_UE_MAC_INST_t *mac,
     SL_sched_feedback_t  *sched_psfch = &mac->sl_info.list[0]->UE_sched_ctrl.sched_psfch[i];
     LOG_D(NR_MAC,"frame.slot: feedback %4d.%2d, current (%4d.%2d)\n",
           sched_psfch->feedback_frame, sched_psfch->feedback_slot, frame, slot);
+          
     if (sched_psfch->feedback_slot == slot && sched_psfch->feedback_frame == frame) {
       sl_ind->slot_tx = sched_psfch->feedback_slot;
       sl_ind->frame_tx = sched_psfch->feedback_frame;
@@ -4766,7 +4769,7 @@ uint8_t get_random_reselection_counter(uint16_t rri) {
     }
 
     LOG_D(NR_MAC, "Range to choose random reselection counter. min: %d max: %d\n", min_res_cntr, max_res_cntr);
-    return min_res_cntr;
+    return (rand() % (max_res_cntr - min_res_cntr + 1)) + min_res_cntr;
 }
 
 List_t* get_candidate_resources(frameslot_t *frame_slot, NR_UE_MAC_INST_t *mac, List_t *sensing_data, List_t *transmit_history) {
@@ -4876,16 +4879,16 @@ List_t* get_candidate_resources(frameslot_t *frame_slot, NR_UE_MAC_INST_t *mac, 
   // Exclude resources function may not be effective if updated history is empty
   List_t *rsrc_rsrvation_period_list = malloc16_clear(sizeof(*rsrc_rsrvation_period_list));
   init_list(rsrc_rsrvation_period_list, sizeof(long), 1);
-  push_back(rsrc_rsrvation_period_list, &sl_mac->mac_tx_params.rri);
+  push_back(rsrc_rsrvation_period_list, &sl_tx_params->rri);
   exclude_resources_based_on_history(*frame_slot, updated_history, remaining_candidates, rsrc_rsrvation_period_list, mu);
 
-  LOG_D(NR_MAC, "sl_res_percentage %f, %lf, %lf\n",
-        mac->sl_res_percentage, mac->sl_res_percentage / 100.0, (mac->sl_res_percentage / 100.0) * m_total);
-  if (remaining_candidates->size >= (mac->sl_res_percentage / 100.0) * m_total) {
+  LOG_D(NR_MAC, "sl_res_ratio %f, %lf\n",
+        sl_tx_params->sl_res_ratio, (sl_tx_params->sl_res_ratio * m_total));
+  if (remaining_candidates->size >= (sl_tx_params->sl_res_ratio * m_total)) {
     LOG_D(NR_MAC, "Step 5a check allows step 5 to pass: original: %ld  remaining: %ld X: %lf\n",
-          candidate_resources->size, remaining_candidates->size, mac->sl_res_percentage / 100.0);
+          candidate_resources->size, remaining_candidates->size, sl_tx_params->sl_res_ratio);
   } else {
-    LOG_D(NR_MAC, "Step 5a fails-- too few remaining candidates: original: %ld  updated: %ld  X: %lf", candidate_resources->size, remaining_candidates->size, mac->sl_res_percentage / 100.0);
+    LOG_D(NR_MAC, "Step 5a fails-- too few remaining candidates: original: %ld  updated: %ld  X: %lf", candidate_resources->size, remaining_candidates->size, sl_tx_params->sl_res_ratio);
     remaining_candidates = candidate_resources;
   }
 
@@ -4928,7 +4931,7 @@ List_t* get_candidate_resources(frameslot_t *frame_slot, NR_UE_MAC_INST_t *mac, 
     push_back_list(&sensing_data_projections, &temp_rsrc_list);
   }
 
-  int rsrp_threshold = mac->sl_thresh_rsrp;
+  int rsrp_threshold = sl_tx_params->sl_thresh_rsrp;
   List_t* candidate_resources_after_step5 = remaining_candidates;
   int counter_c = 0;
   do
@@ -5031,7 +5034,7 @@ List_t* get_candidate_resources(frameslot_t *frame_slot, NR_UE_MAC_INST_t *mac, 
       break; // break do while
     }
     counter_c++;
-  } while (remaining_candidates->size < (mac->sl_res_percentage / 100.0) * m_total);
+  } while (remaining_candidates->size < (sl_tx_params->sl_res_ratio * m_total));
 
   LOG_D(NR_MAC, "%ld resources selected after sensing resource selection from %ld slots\n", remaining_candidates->size, m_total);
   return remaining_candidates;

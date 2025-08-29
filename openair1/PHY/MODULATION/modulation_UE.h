@@ -29,7 +29,8 @@
  * @{
 */
 
-
+#define TIME_FRACTION 15
+#define FREQUENCY_FRACTION 14 
 
 /*!
 \brief This function implements the OFDM front end processor on reception (FEP)

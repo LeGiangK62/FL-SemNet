@@ -80,8 +80,8 @@ char nr_dci_format_string[8][30] = {
 
 
 static void nr_pdcch_demapping_deinterleaving(int pscch_flag,
-                                              uint32_t *llr,
-                                              uint32_t *e_rx,
+                                              c16_t *llr,
+                                              c16_t *e_rx,
                                               uint8_t coreset_time_dur,
                                               uint8_t start_symbol,
                                               uint32_t coreset_nbr_rb,
@@ -209,12 +209,12 @@ static void nr_pdcch_demapping_deinterleaving(int pscch_flag,
   }
 }
 
-int32_t nr_pdcch_llr(NR_DL_FRAME_PARMS *frame_parms, int32_t rx_size, int32_t rxdataF_comp[][rx_size],
-                     int16_t *pdcch_llr, uint8_t symbol,uint32_t coreset_nbr_rb) {
-  int16_t *rxF = (int16_t *) &rxdataF_comp[0][(symbol * coreset_nbr_rb * 12)];
+int32_t nr_pdcch_llr(NR_DL_FRAME_PARMS *frame_parms, int32_t rx_size, c16_t rxdataF_comp[][rx_size],
+                     c16_t *pdcch_llr, uint8_t symbol,uint32_t coreset_nbr_rb) {
+  c16_t *rxF = &rxdataF_comp[0][(symbol * coreset_nbr_rb * 12)];
   int32_t i;
-  int16_t *pdcch_llrp;
-  pdcch_llrp = &pdcch_llr[2 * symbol * coreset_nbr_rb * 9];
+  c16_t *pdcch_llrp;
+  pdcch_llrp = &pdcch_llr[symbol * coreset_nbr_rb * 9];
 
   if (!pdcch_llrp) {
     LOG_E(PHY,"pdcch_qpsk_llr: llr is null, symbol %d\n", symbol);
@@ -224,13 +224,13 @@ int32_t nr_pdcch_llr(NR_DL_FRAME_PARMS *frame_parms, int32_t rx_size, int32_t rx
   LOG_DDD("llr logs: pdcch qpsk llr for symbol %d (pos %d), llr offset %ld\n",symbol,(symbol*frame_parms->N_RB_DL*12),pdcch_llrp-pdcch_llr);
 
   //for (i = 0; i < (frame_parms->N_RB_DL * ((symbol == 0) ? 16 : 24)); i++) {
-  for (i = 0; i < (coreset_nbr_rb * ((symbol == 0) ? 18 : 18)); i++) {
-    if (*rxF > 31)
-      *pdcch_llrp = 31;
-    else if (*rxF < -32)
-      *pdcch_llrp = -32;
-    else
-      *pdcch_llrp = (*rxF);
+  for (int i = 0; i < coreset_nbr_rb * 9; i++) {
+    c16_t res;
+    res.r = min(rxF->r, 31);
+    res.r = max(-32, res.r);
+    res.i = min(rxF->i, 31);
+    res.i = max(-32, res.i);
+    *pdcch_llrp = res;
 
     LOG_DDD("llr logs: rb=%d i=%d *rxF:%d => *pdcch_llrp:%d\n",i/18,i,*rxF,*pdcch_llrp);
     rxF++;
@@ -347,10 +347,10 @@ void nr_pdcch_channel_level(int32_t rx_size,
 void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
                                  c16_t rxdataF[][rxdataF_sz],
                                  int32_t est_size,
-                                 int32_t dl_ch_estimates[][est_size],
+                                 c16_t dl_ch_estimates[][est_size],
                                  int32_t rx_size,
-                                 int32_t rxdataF_ext[][rx_size],
-                                 int32_t dl_ch_estimates_ext[][rx_size],
+                                 c16_t rxdataF_ext[][rx_size],
+                                 c16_t dl_ch_estimates_ext[][rx_size],
                                  uint8_t symbol,
                                  NR_DL_FRAME_PARMS *frame_parms,
                                  uint8_t *coreset_freq_dom,
@@ -373,7 +373,7 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
   uint16_t c_rb;
   //uint8_t rb_count_bit;
   uint8_t i, j, aarx;
-  int32_t *dl_ch0, *dl_ch0_ext, *rxF, *rxF_ext;
+  c16_t *dl_ch0, *dl_ch0_ext, *rxF, *rxF_ext;
 
   for (aarx = 0; aarx < frame_parms->nb_antennas_rx; aarx++) {
     dl_ch0 = &dl_ch_estimates[aarx][frame_parms->ofdm_symbol_size*symbol];
@@ -421,7 +421,7 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
       // first we set initial conditions for pointer to rxdataF depending on the situation of the first RB within the CORESET (c_rb = n_BWP_start)
       if (((c_rb + n_BWP_start) < (frame_parms->N_RB_DL >> 1)) && ((frame_parms->N_RB_DL & 1) == 0)) {
         //if RB to be treated is lower than middle system bandwidth then rxdataF pointed at (offset + c_br + symbol * ofdm_symbol_size): even case
-        rxF = (int32_t *)&rxdataF[aarx][(frame_parms->first_carrier_offset + 12 * c_rb + (symbol * (frame_parms->ofdm_symbol_size)))+n_BWP_start*12];
+        rxF = (c16_t *)&rxdataF[aarx][(frame_parms->first_carrier_offset + 12 * c_rb + (symbol * (frame_parms->ofdm_symbol_size)))+n_BWP_start*12];
         LOG_DDD("in even case c_rb (%d) is lower than half N_RB_DL -> rxF = &rxdataF[aarx = (%d)][(frame_parms->first_carrier_offset + 12 * c_rb + (symbol * (frame_parms->ofdm_symbol_size))) = (%d)]\n",
                c_rb,aarx,(frame_parms->first_carrier_offset + 12 * c_rb + (symbol * (frame_parms->ofdm_symbol_size))));
       }
@@ -429,14 +429,14 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
       if (((c_rb + n_BWP_start) >= (frame_parms->N_RB_DL >> 1)) && ((frame_parms->N_RB_DL & 1) == 0)) {
         // number of RBs is even  and c_rb is higher than half system bandwidth (we don't skip DC)
         // if these conditions are true the pointer has to be situated at the 1st part of the rxdataF
-        rxF = (int32_t *)&rxdataF[aarx][12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) + symbol * frame_parms->ofdm_symbol_size]; // we point at the 1st part of the rxdataF in symbol
+        rxF = (c16_t *)&rxdataF[aarx][12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) + symbol * frame_parms->ofdm_symbol_size]; // we point at the 1st part of the rxdataF in symbol
         LOG_DDD("in even case c_rb (%d) is higher than half N_RB_DL (not DC) -> rxF = &rxdataF[aarx = (%d)][12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) + symbol * frame_parms->ofdm_symbol_size = (%d)]\n",
                c_rb,aarx,(12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) + symbol * frame_parms->ofdm_symbol_size));
       }
 
       if (((c_rb + n_BWP_start) < (frame_parms->N_RB_DL >> 1)) && ((frame_parms->N_RB_DL & 1) != 0)) {
         //if RB to be treated is lower than middle system bandwidth then rxdataF pointed at (offset + c_br + symbol * ofdm_symbol_size): odd case
-        rxF = (int32_t *)&rxdataF[aarx][frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size];
+        rxF = (c16_t *)&rxdataF[aarx][frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size];
         LOG_DDD("in odd case c_rb (%d) is lower or equal than half N_RB_DL -> rxF = &rxdataF[aarx = (%d)][frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size = (%d)]\n",
                c_rb,aarx,(frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size));
       }
@@ -444,7 +444,7 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
       if (((c_rb + n_BWP_start) > (frame_parms->N_RB_DL >> 1)) && ((frame_parms->N_RB_DL & 1) != 0)) {
         // number of RBs is odd  and   c_rb is higher than half system bandwidth + 1
         // if these conditions are true the pointer has to be situated at the 1st part of the rxdataF just after the first IQ symbols of the RB containing DC
-        rxF = (int32_t *)&rxdataF[aarx][12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) - 6 + symbol * frame_parms->ofdm_symbol_size]; // we point at the 1st part of the rxdataF in symbol
+        rxF = (c16_t *)&rxdataF[aarx][12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) - 6 + symbol * frame_parms->ofdm_symbol_size]; // we point at the 1st part of the rxdataF in symbol
         LOG_DDD("in odd case c_rb (%d) is higher than half N_RB_DL (not DC) -> rxF = &rxdataF[aarx = (%d)][12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) - 6 + symbol * frame_parms->ofdm_symbol_size = (%d)]\n",
                c_rb,aarx,(12*(c_rb + n_BWP_start - (frame_parms->N_RB_DL>>1)) - 6 + symbol * frame_parms->ofdm_symbol_size));
       }
@@ -452,7 +452,7 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
       if (((c_rb + n_BWP_start) == (frame_parms->N_RB_DL >> 1)) && ((frame_parms->N_RB_DL & 1) != 0)) { // treatment of RB containing the DC
         // if odd number RBs in system bandwidth and first RB to be treated is higher than middle system bandwidth (around DC)
         // we have to treat the RB in two parts: first part from i=0 to 5, the data is at the end of rxdataF (pointing at the end of the table)
-        rxF = (int32_t *)&rxdataF[aarx][frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size];
+        rxF = (c16_t *)&rxdataF[aarx][frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size];
         LOG_DDD("in odd case c_rb (%d) is half N_RB_DL + 1 we treat DC case -> rxF = &rxdataF[aarx = (%d)][frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size = (%d)]\n",
                c_rb,aarx,(frame_parms->first_carrier_offset + 12 * (c_rb + n_BWP_start) + symbol * frame_parms->ofdm_symbol_size));
         j = 0;
@@ -473,7 +473,7 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
         }
 
         // then we point at the begining of the symbol part of rxdataF do process second part of RB
-        rxF = (int32_t *)&rxdataF[aarx][symbol * frame_parms->ofdm_symbol_size]; // we point at the 1st part of the rxdataF in symbol
+        rxF = (c16_t *)&rxdataF[aarx][symbol * frame_parms->ofdm_symbol_size]; // we point at the 1st part of the rxdataF in symbol
         LOG_DDD("in odd case c_rb (%d) is half N_RB_DL +1 we treat DC case -> rxF = &rxdataF[aarx = (%d)][symbol * frame_parms->ofdm_symbol_size = (%d)]\n",
                c_rb,aarx,(symbol * frame_parms->ofdm_symbol_size));
         for (; i < 12; i++) {
@@ -522,9 +522,9 @@ void nr_pdcch_extract_rbs_single(uint32_t rxdataF_sz,
 
 #define print_shorts(s,x) printf("%s %d,%d,%d,%d,%d,%d,%d,%d\n",s,(x)[0],(x)[1],(x)[2],(x)[3],(x)[4],(x)[5],(x)[6],(x)[7])
 
-void nr_pdcch_channel_compensation(int32_t rx_size, int32_t rxdataF_ext[][rx_size],
-                                   int32_t dl_ch_estimates_ext[][rx_size],
-                                   int32_t rxdataF_comp[][rx_size],
+void nr_pdcch_channel_compensation(int32_t rx_size, c16_t rxdataF_ext[][rx_size],
+                                   c16_t dl_ch_estimates_ext[][rx_size],
+                                   c16_t rxdataF_comp[][rx_size],
                                    int32_t **rho,
                                    NR_DL_FRAME_PARMS *frame_parms,
                                    uint8_t symbol,
@@ -671,15 +671,14 @@ void nr_pdcch_detection_mrc(NR_DL_FRAME_PARMS *frame_parms,
 }
 
 int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
+                    NR_DL_FRAME_PARMS *frame_parms,
                     UE_nr_rxtx_proc_t *proc,
                     int pscch_flag,
                     int32_t pdcch_est_size,
-                    int32_t pdcch_dl_ch_estimates[][pdcch_est_size],
-                    int16_t *pdcch_e_rx,
+                    c16_t pdcch_dl_ch_estimates[][pdcch_est_size],
+                    c16_t *pdcch_e_rx,
                     fapi_nr_dl_config_dci_dl_pdu_rel15_t *rel15,
-                    c16_t rxdataF[][ue->frame_parms.samples_per_slot_wCP]) {
-
-  NR_DL_FRAME_PARMS *frame_parms = &ue->frame_parms;
+                    c16_t rxdataF[][frame_parms->samples_per_slot_wCP]) {
 
   uint8_t log2_maxh, aarx;
   int32_t avgs;
@@ -692,15 +691,15 @@ int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
   }
   // Pointers to extracted PDCCH symbols in frequency-domain.
   int32_t rx_size = ((4 * frame_parms->N_RB_DL * 12 + 31) >> 5) << 5;
-  __attribute__ ((aligned(32))) int32_t rxdataF_ext[frame_parms->nb_antennas_rx][rx_size];
-  __attribute__ ((aligned(32))) int32_t rxdataF_comp[frame_parms->nb_antennas_rx][rx_size];
-  __attribute__ ((aligned(32))) int32_t pdcch_dl_ch_estimates_ext[frame_parms->nb_antennas_rx][rx_size];
+  __attribute__ ((aligned(32))) c16_t rxdataF_ext[frame_parms->nb_antennas_rx][rx_size];
+  __attribute__ ((aligned(32))) c16_t rxdataF_comp[frame_parms->nb_antennas_rx][rx_size];
+  __attribute__ ((aligned(32))) c16_t pdcch_dl_ch_estimates_ext[frame_parms->nb_antennas_rx][rx_size];
 
   memset(rxdataF_comp, 0, sizeof(rxdataF_comp));
 
   // Pointer to llrs, 4-bit resolution.
   int32_t llr_size = 2*4*n_rb*9;
-  int16_t llr[llr_size];
+  c16_t llr[llr_size];
 
   memset(llr, 0, sizeof(llr));
 
@@ -709,7 +708,7 @@ int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
   for (int s=rel15->coreset.StartSymbolIndex; s<(rel15->coreset.StartSymbolIndex+rel15->coreset.duration); s++) {
     LOG_D(NR_PHY,"in nr_pdcch_extract_rbs_single(rxdataF -> rxdataF_ext || dl_ch_estimates -> dl_ch_estimates_ext)\n");
 
-    nr_pdcch_extract_rbs_single(ue->frame_parms.samples_per_slot_wCP,
+    nr_pdcch_extract_rbs_single(frame_parms->samples_per_slot_wCP,
                                 rxdataF,
                                 pdcch_est_size,
                                 pdcch_dl_ch_estimates,
@@ -779,6 +778,8 @@ int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
                  s,
                  n_rb);
 
+    LOG_M("llr.txt","",&llr[0],llr_size,1,1);
+
     UEscopeCopy(ue, pdcchLlr, llr, sizeof(int16_t), 1, llr_size, 0);
 
 #if T_TRACER
@@ -792,8 +793,8 @@ int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
 
   LOG_D(PHY,"we enter nr_pdcch_demapping_deinterleaving(), number of candidates %d\n",rel15->number_of_candidates);
   nr_pdcch_demapping_deinterleaving(pscch_flag,
-                                    (uint32_t *) llr,
-                                    (uint32_t *) pdcch_e_rx,
+                                    llr,
+                                    pdcch_e_rx,
                                     rel15->coreset.duration,
                                     rel15->coreset.StartSymbolIndex,
                                     n_rb,
@@ -808,39 +809,6 @@ int32_t nr_rx_pdcch(PHY_VARS_NR_UE *ue,
   LOG_D(PHY,"Ending nr_rx_pdcch() function\n");
 
   return (0);
-}
-
-
-
-void nr_pdcch_unscrambling(int16_t *e_rx,
-                           uint16_t scrambling_RNTI,
-                           uint32_t length,
-                           uint16_t pdcch_DMRS_scrambling_id,
-                           int16_t *z2,
-			   int sci_flag) {
-  int i;
-  uint8_t reset;
-  uint32_t x1 = 0, x2 = 0, s = 0;
-  uint16_t n_id; //{0,1,...,65535}
-  uint32_t rnti = (uint32_t) scrambling_RNTI;
-  reset = 1;
-  // x1 is set in first call to lte_gold_generic
-  n_id = pdcch_DMRS_scrambling_id;
-  x2 = sci_flag == 0 ? ((rnti<<16) + n_id) : ((n_id<<15) + 1010); //mod 2^31 is implicit //this is c_init in 38.211 v15.1.0 Section 7.3.2.3
-
-  LOG_D(PHY,"PDCCH Unscrambling x2 %x : scrambling_RNTI %x\n", x2, rnti);
-
-  for (i = 0; i < length; i++) {
-    if ((i & 0x1f) == 0) {
-      s = lte_gold_generic(&x1, &x2, reset);
-      reset = 0;
-    }
-
-    if (((s >> (i % 32)) & 1) == 1)
-      z2[i] = -e_rx[i];
-    else
-      z2[i]=e_rx[i];
-  }
 }
 
 
@@ -878,7 +846,7 @@ static uint16_t nr_dci_false_detection(uint64_t *dci,
 uint8_t nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
                                   UE_nr_rxtx_proc_t *proc,
                                   int pscch_flag,
-                                  int16_t *pdcch_e_rx,
+                                  c16_t *pdcch_e_rx,
                                   void *ind,
                                   fapi_nr_dl_config_dci_dl_pdu_rel15_t *rel15,
                                   int16_t *rsrp_dBm) {
@@ -921,7 +889,7 @@ uint8_t nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
             proc->frame_rx, proc->nr_slot_rx, j, rel15->number_of_candidates, CCEind, e_rx_cand_idx, L, dci_length, nr_dci_format_string[rel15->dci_format_options[k]]);
 
 
-      nr_pdcch_unscrambling(&pdcch_e_rx[e_rx_cand_idx], rel15->coreset.scrambling_rnti, pscch_flag==0 ? L*108 : L*18, rel15->coreset.pdcch_dmrs_scrambling_id, tmp_e,0);
+      nr_pdcch_unscrambling(&pdcch_e_rx[e_rx_cand_idx], rel15->coreset.scrambling_rnti, pscch_flag==0 ? L*108 : L*18, rel15->coreset.pdcch_dmrs_scrambling_id, tmp_e, pscch_flag);
 
 #ifdef DEBUG_DCI_DECODING
       uint32_t *z = (uint32_t *) &pdcch_e_rx[e_rx_cand_idx];
@@ -939,6 +907,7 @@ uint8_t nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
                                          pscch_flag == 0 ? NR_POLAR_DCI_MESSAGE_TYPE : NR_POLAR_SCI_MESSAGE_TYPE, dci_length, L);
 
       n_rnti = rel15->rnti;
+
       if (crc == 0) LOG_D(PHY, "(%i.%i) %s indication (rnti %x,format %s,n_CCE %d,payloadSize %d,payload %llx )\n",
             proc->frame_rx, proc->nr_slot_rx,pscch_flag==0?"dci":"sci",n_rnti,pscch_flag==0?nr_dci_format_string[rel15->dci_format_options[k]]:"1A",CCEind,dci_length, *(unsigned long long*)dci_estimation);
       if (crc == n_rnti) {
@@ -952,7 +921,7 @@ uint8_t nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
                                              dci_length,
                                              L);
         ue->dci_thres = (ue->dci_thres + mb) / 2;
-        if (mb > (ue->dci_thres+30)) {
+        if (mb > (ue->dci_thres+30) && (pscch_flag == 0)) {
           LOG_W(PHY,"DCI false positive. Dropping DCI index %d. Mismatched bits: %d/%d. Current DCI threshold: %d\n",j,mb,pscch_flag==0?L*108:L*18,ue->dci_thres);
           continue;
         } else {
@@ -985,7 +954,7 @@ uint8_t nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
 
             memcpy(sci_ind->sci_pdu[sci_ind->number_of_SCIs].sci_payloadBits,&dci_estimation,8);
             sci_ind->number_of_SCIs++;
-	    ue->SL_UE_PHY_PARAMS.pscch.rx_ok++;   
+	          ue->SL_UE_PHY_PARAMS.pscch.rx_ok++;
           }
           break;    // If DCI is found, no need to check for remaining DCI lengths
         }

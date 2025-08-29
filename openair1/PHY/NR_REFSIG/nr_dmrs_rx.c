@@ -51,9 +51,9 @@ static const int wt2[12][2] =
 
 // complex conjugate of mod table
 static const short nr_rx_mod_table[14] =
-    {0, 0, 23170, -23170, -23170, 23170, 23170, -23170, 23170, 23170, -23170, -23170, -23170, 23170};
+    {0, 0, 11585, -11585, -11585, 11585, 11585, -11585, 11585, 11585, -11585, -11585, -11585, 11585};
 static const short nr_rx_nmod_table[14] =
-    {0, 0, -23170, 23170, 23170, -23170, -23170, 23170, -23170, -23170, 23170, 23170, 23170, -23170};
+    {0, 0, -11585, 11585, 11585, -11585, -11585, 11585, -11585, -11585, 11585, 11585, 11585, -11585};
 
 int nr_pusch_dmrs_delta(uint8_t dmrs_config_type, unsigned short p) {
   if (dmrs_config_type == pusch_dmrs_type1) {
@@ -166,11 +166,27 @@ int nr_pdsch_dmrs_rx(PHY_VARS_NR_UE *ue,
   return(0);
 }
 
+// complex conjugate of mod table
+static const c16_t nr_mod_table[4] = {{23170, -23170}, {23170, 23170}, {-23170, -23170}, {-23170, 23170}};
+
+static inline c16_t get_modulated(const uint32_t *gold_sequence, const int idx_gold, const bool inverse)
+{
+  const uint8_t *gold = (uint8_t *)gold_sequence;
+  const int swap2bits[4] = {0, 2, 1, 3};
+  const uint8_t packedbyte = gold[idx_gold / 4];
+  const int indexByte = (idx_gold * 2) & 7;
+  const int idx = swap2bits[(packedbyte >> indexByte) & 3];
+  const c16_t val = nr_mod_table[idx];
+  if (inverse)
+    return val;
+  else
+    return (c16_t){-val.r, -val.i};
+}
 
 int nr_pdcch_dmrs_rx(PHY_VARS_NR_UE *ue,
                      unsigned int Ns,
-                     unsigned int *nr_gold_pdcch,
-                     int32_t *output,
+                     const unsigned int *nr_gold_pdcch,
+                     c16_t *output,
                      unsigned short p,
                      unsigned short nb_rb_coreset)
 {
@@ -180,9 +196,7 @@ int nr_pdcch_dmrs_rx(PHY_VARS_NR_UE *ue,
 
   if (p==2000) {
     for (int i=0; i<((nb_rb_coreset*6)>>1); i++) {
-      idx = ((((nr_gold_pdcch[(i<<1)>>5])>>((i<<1)&0x1f))&1)<<1) ^ (((nr_gold_pdcch[((i<<1)+1)>>5])>>(((i<<1)+1)&0x1f))&1);
-      ((int16_t*)output)[i<<1] = nr_rx_mod_table[(NR_MOD_TABLE_QPSK_OFFSET + idx)<<1];
-      ((int16_t*)output)[(i<<1)+1] = nr_rx_mod_table[((NR_MOD_TABLE_QPSK_OFFSET + idx)<<1) + 1];
+      output[i] = get_modulated(nr_gold_pdcch, i, true);
 #ifdef DEBUG_PDCCH
       if (i<8)
         printf("i %d idx %d pdcch gold %u b0-b1 %d-%d mod_dmrs %d %d addr %p\n", i, idx, nr_gold_pdcch[(i<<1)>>5], (((nr_gold_pdcch[(i<<1)>>5])>>((i<<1)&0x1f))&1),

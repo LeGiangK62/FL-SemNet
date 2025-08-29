@@ -5,27 +5,69 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "(gdb) Launch",
+            "name": "RX",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/cmake_targets/ran_build/build/lte-softmodem",
+            "program": "${workspaceFolder}/cmake_targets/ran_build/build/nr-uesoftmodem",
             "args": [
-                "-O", "../ci-scripts/conf_files/rcc.band7.tm1.nfapi.conf",
-                "--noS1"
+                "-O", "${workspaceFolder}/targets/PROJECTS/NR-SIDELINK/CONF/sl_ue1.conf",
+                "--sa",
+                "--sl-mode", "2",
+                "--rfsim",
+                "--rfsimulator.serveraddrsl", "127.0.0.1",
+                "--rfsimulator.serverportsl", "4048"
             ],
             "stopAtEntry": false,
-            "cwd": "${workspaceFolder}/cmake_targets",
+            "cwd": "${workspaceFolder}",
             "environment": [],
             "externalConsole": false,
+            "miDebuggerPath": "/home/iron/test",
             "MIMode": "gdb",
-            "miDebuggerPath": "${workspaceFolder}/cmake_targets/sudo-gdb",
             "setupCommands": [
                 {
                     "description": "Enable pretty-printing for gdb",
                     "text": "-enable-pretty-printing",
                     "ignoreFailures": true
+                },
+                {
+                    "description": "Set Disassembly Flavor to Intel",
+                    "text": "-gdb-set disassembly-flavor intel",
+                    "ignoreFailures": true
                 }
             ]
-        }
+        },
+{
+            "name": "TX",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/cmake_targets/ran_build/build/nr-uesoftmodem",
+            "args": [
+                "-O", "${workspaceFolder}/targets/PROJECTS/NR-SIDELINK/CONF/sl_sync_ref.conf",
+                "--sa",
+                "--sl-mode", "2",
+                "--sync-ref",
+                "--rfsim",
+                "--rfsimulator.serveraddrsl", "server",
+                "--rfsimulator.serverportsl", "4048"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "miDebuggerPath": "/home/iron/test",
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Set Disassembly Flavor to Intel",
+                    "text": "-gdb-set disassembly-flavor intel",
+                    "ignoreFailures": true
+                }
+            ]
+        }        
     ]
 }
