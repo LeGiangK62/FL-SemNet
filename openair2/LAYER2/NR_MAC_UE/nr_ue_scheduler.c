@@ -4145,7 +4145,7 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     bool is_feedback_slot = mac->sl_tx_res_pool->sl_PSFCH_Config_r16 ? is_feedback_scheduled(mac, frame, slot, uid) : false;
     if (is_resource_allocated && is_feedback_slot && mac->sl_tx_res_pool->sl_PSFCH_Config_r16->choice.setup) {
       if (is_feedback_slot) {
-	LOG_I(NR_MAC, "%4d.%2d Scheduling PSFCH\n", frame, slot);
+	      LOG_I(NR_MAC, "%4d.%2d Scheduling PSFCH\n", frame, slot);
         nr_ue_sl_psfch_scheduler(mac, frame, slot, psfch_period, sl_ind, mac->sl_bwp, &tx_config, &tti_action, uid);
         reset_sched_psfch(mac, frame, slot, uid);
       }

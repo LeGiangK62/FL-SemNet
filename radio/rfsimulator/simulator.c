@@ -770,7 +770,7 @@ static bool flushInput(rfsimulator_state_t *t, int timeout, int nsamps_for_initi
       } else if ( sz == 0 )
         continue;
 
-      LOG_D(HW, "Socket rcv %zd bytes\n", sz);
+      LOG_D(HW, "Socket %d rcv %zd bytes\n", fd, sz);
       AssertFatal((b->remainToTransfer-=sz) >= 0, "");
       b->transferPtr+=sz;
 
@@ -919,6 +919,10 @@ static int rfsimulator_read(openair0_device *device, openair0_timestamp *ptimest
 
     if ( ptr->circularBuf ) {
       bool reGenerateChannel=false;
+
+      LOG_D(HW,"sock %d, %d from %ld to %ld\n", sock,
+        nsamps,
+        t->nextRxTstamp, t->nextRxTstamp + nsamps);
 
       //fixme: when do we regenerate
       // it seems legacy behavior is: never in UL, each frame in DL

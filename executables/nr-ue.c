@@ -617,8 +617,9 @@ static void RU_write(nr_rxtx_thread_data_t *rxtxD, bool sl_tx_action) {
                                          fp->nb_antennas_tx,
                                          flags),"");
 
-  for (int i = 0; i < fp->nb_antennas_tx; i++)
-    memset(txp[i], 0, rxtxD->writeBlockSize);
+  for (int i = 0; i < fp->nb_antennas_tx; i++) {
+    memset(txp[i], 0, rxtxD->writeBlockSize * sizeof(c16_t));
+  }
 
 }
 

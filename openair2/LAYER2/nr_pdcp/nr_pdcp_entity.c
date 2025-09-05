@@ -104,6 +104,8 @@ static void nr_pdcp_entity_recv_pdu(nr_pdcp_entity_t *entity,
   }
 
   rcvd_count = (rcvd_hfn << entity->sn_size) | rcvd_sn;
+  LOG_I(PDCP, "NR PDU rcvd_count=%d, entity->rx_deliv %d, rcvd_hfn %d, rcvd_sn %d, rx_deliv_sn %d, rx_deliv_hfn %d\n", 
+          rcvd_count,entity->rx_deliv, rcvd_hfn,rcvd_sn, rx_deliv_sn, rx_deliv_hfn);
 
   if (entity->has_ciphering)
     entity->cipher(entity->security_context,
@@ -196,6 +198,7 @@ static int nr_pdcp_entity_process_sdu(nr_pdcp_entity_t *entity,
 
   count = entity->tx_next;
   sn = entity->tx_next & entity->sn_max;
+  LOG_D(PDCP, "nr_pdcp_entity_process_sdu: sn %d\n", sn);
 
   /* D/C bit is only to be set for DRBs */
   if (entity->type == NR_PDCP_DRB_AM || entity->type == NR_PDCP_DRB_UM) {

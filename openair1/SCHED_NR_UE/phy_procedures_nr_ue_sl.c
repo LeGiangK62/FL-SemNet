@@ -613,6 +613,8 @@ bool phy_procedures_nrUE_SL_TX(
 		tx_action = true;
 	}
 
+	LOG_D(NR_PHY, "%d.%d, tx_action %s, \n", frame_tx, slot_tx, tx_action?"true":"false");
+
 	if (tx_action) {
 		LOG_D(NR_PHY, "Sending SL data \n");
 		// nr_ue_pusch_common_procedures(ue,
