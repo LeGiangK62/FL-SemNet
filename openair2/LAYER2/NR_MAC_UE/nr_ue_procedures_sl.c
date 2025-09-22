@@ -608,7 +608,7 @@ void configure_psfch_params_tx(int module_idP,
 
   int scs = get_softmodem_params()->numerology;
   uint16_t tx_slot = (rx_ind->slot + DURATION_RX_TO_TX) % nr_slots_per_frame[scs];
-//tuanpm FIXME
+//FIXME
 #if 0
     uint16_t tx_frame = (rx_ind->sfn + (rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) % 1024;
 #else
@@ -889,7 +889,7 @@ void update_harq_lists(NR_UE_MAC_INST_t *mac, frame_t frame, sub_frame_t slot, N
   int cur = sched_ctrl->feedback_sl_harq.head;
   while (cur != -1) {
     NR_UE_sl_harq_t *harq = &sched_ctrl->sl_harq_processes[cur];
-    LOG_I(NR_MAC, "tuanpm harq->feedback_frame %d, harq->feedback_slot: %d\n", harq->feedback_frame, harq->feedback_slot);
+    LOG_D(NR_MAC, "harq->feedback_frame %d, harq->feedback_slot: %d\n", harq->feedback_frame, harq->feedback_slot);
     if ((harq->feedback_frame < frame
          || (harq->feedback_frame == frame && harq->feedback_slot < slot))) {
       remove_nr_list(&sched_ctrl->feedback_sl_harq, cur);
@@ -898,7 +898,7 @@ void update_harq_lists(NR_UE_MAC_INST_t *mac, frame_t frame, sub_frame_t slot, N
       if (harq->round >= HARQ_ROUND_MAX - 1) {
         abort_nr_ue_sl_harq(mac, cur, UE);
       } else {
-//tuanpm FIXME bypass retrans harq
+//FIXME bypass retrans harq
 #if 1
 	LOG_I(NR_MAC, "add harq_id %d to retrans_sl_harq\n", cur);
         add_tail_nr_list(&sched_ctrl->retrans_sl_harq, cur);
@@ -1033,7 +1033,6 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
                               sl_nr_rx_indication_t *rx_ind,
                               int pdu_id)
 {
-  //tuanpm nr_ue_process_mac_sl_pdu 
   //process for rx mac pdu
   int8_t pdu_type = (rx_ind->rx_indication_body + pdu_id)->pdu_type;
   sl_nr_slsch_pdu_t *rx_slsch_pdu = &(rx_ind->rx_indication_body + pdu_id)->rx_slsch_pdu;
@@ -1047,7 +1046,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
     return;
   }
 
-//tuanpm MAC process rx pdu
+//MAC process rx pdu
 #if 0
   NR_SLSCH_MAC_SUBHEADER_FIXED *sl_sch_subheader = (NR_SLSCH_MAC_SUBHEADER_FIXED *) pduP;
   uint8_t psfch_period = 0;
@@ -1069,14 +1068,14 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
   NR_SLSCH_MAC_SUBHEADER_FIXED *sl_sch_subheader = (NR_SLSCH_MAC_SUBHEADER_FIXED *) pduP;
 
   if (sl_sch_subheader->DST != mac->src_id) {
-    LOG_I(NR_MAC, "sl_sch_subheader->DST = %d != mac->src_id = %d\n", sl_sch_subheader->DST, mac->src_id);
+    LOG_D(NR_MAC, "sl_sch_subheader->DST = %d != mac->src_id = %d\n", sl_sch_subheader->DST, mac->src_id);
     return;
   }
 
   NR_SL_UE_info_t *UE = find_UE(mac, sl_sch_subheader->SRC);
 
   if (UE == NULL) {
-    LOG_I(NR_MAC, "UE->uid %d not found\n", sl_sch_subheader->SRC);
+    LOG_W(NR_MAC, "UE->uid %d not found\n", sl_sch_subheader->SRC);
     return;
   }
 
@@ -1112,7 +1111,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
 
   }
 
-  LOG_I(NR_MAC, "%4d.%2d ack_nack %d pdu_type %d mac->sci_pdu_rx.csi_req %d\n",
+  LOG_D(NR_MAC, "%4d.%2d ack_nack %d pdu_type %d mac->sci_pdu_rx.csi_req %d\n",
         frame, slot, rx_slsch_pdu->ack_nack, pdu_type, mac->sci_pdu_rx.csi_req);
   if (rx_slsch_pdu->ack_nack == 0)
     return;
@@ -1122,7 +1121,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
     LOG_I(NR_MAC, "%4d.%2d Configuring sl_csi_report parameters\n", frame, slot);
     int scs = get_softmodem_params()->numerology;
     uint16_t tx_slot = (rx_ind->slot + DURATION_RX_TO_TX) % nr_slots_per_frame[scs];
-//tuanpm FIXME
+//FIXME
 #if 0
     uint16_t tx_frame = (rx_ind->sfn + (rx_ind->slot + DURATION_RX_TO_TX) / nr_slots_per_frame[scs]) % 1024;
 #else
@@ -1136,7 +1135,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
                                    tx_slot);
   }
 
-  LOG_I(NR_MAC, "In %s : processing PDU %d (with length %d) of %d total number of PDUs...\n", __FUNCTION__, pdu_id, pdu_len, rx_ind->number_pdus);
+  LOG_D(NR_MAC, "In %s : processing PDU %d (with length %d) of %d total number of PDUs...\n", __FUNCTION__, pdu_id, pdu_len, rx_ind->number_pdus);
   LOG_D(NR_PHY, "%4d.%2d Rx V %d R %d SRC %d DST %d\n", frame, slot, sl_sch_subheader->V, sl_sch_subheader->R, sl_sch_subheader->SRC, sl_sch_subheader->DST);
   pduP += sizeof(*sl_sch_subheader);
   pdu_len -= sizeof(*sl_sch_subheader);
@@ -1145,7 +1144,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
   while (!done && pdu_len > 0) {
     uint16_t mac_len = 0x0000;
     uint16_t mac_subheader_len = 0x0001; //  default to fixed-length subheader = 1-oct
-    //tuanpm note get rx lcid
+    //note get rx lcid
     uint8_t rx_lcid = ((NR_MAC_SUBHEADER_FIXED *)(pduP))->LCID;
     LOG_D(NR_MAC, "[UE %x] LCID %d, remaining pdu length %d byte(s)\n", mac->src_id, rx_lcid, pdu_len);
     switch (rx_lcid) {
@@ -1154,7 +1153,7 @@ void nr_ue_process_mac_sl_pdu(int module_idP,
         if (!get_mac_len(pduP, pdu_len, &mac_len, &mac_subheader_len))
           return;
         LOG_D(NR_MAC, "%4d.%2d : SLSCH -> LCID %d %d bytes with subheader %d\n", frame, slot, rx_lcid, mac_len, mac_subheader_len);
-//tuanpm MAC, handle rx data from mac to rlc
+//MAC, handle rx data from mac to rlc
 //correct UE RNTI
 #if 0
         mac_rlc_data_ind(module_idP,

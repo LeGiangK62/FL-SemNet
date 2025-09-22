@@ -533,7 +533,7 @@ int nr_rrc_mac_config_req_sl_preconfig(module_id_t module_id,
 
   //Do not copy TDD config yet as SYNC source is not yet found
   if (sync_source == SL_SYNC_SOURCE_NONE) {
-    //tuanpm note: nearby UE will update it when received mib
+    //note: nearby UE will update it when received mib
     if (sl_mac->sl_TDD_config)
       ASN_STRUCT_FREE(asn_DEF_NR_TDD_UL_DL_ConfigCommon, sl_mac->sl_TDD_config);
     sl_mac->sl_TDD_config = NULL;
@@ -547,7 +547,7 @@ int nr_rrc_mac_config_req_sl_preconfig(module_id_t module_id,
     const int n_ul_slots_period = tdd ? tdd->nrofUplinkSlots + (tdd->nrofUplinkSymbols > 0 ? 1 : 0) : nr_slots_frame;
     // number sub channel = 1
     uint16_t num_subch = sl_get_num_subch(mac->sl_tx_res_pool);
-    // tuanpm update for all ue schedule list
+    // update for all ues in schedule list
     for (int i = 0; i < MAX_SL_UE_CONNECTIONS + 1; ++i) {
       if (!mac->sl_info.list[i]) continue;
       mac->sl_info.list[i]->UE_sched_ctrl.sched_psfch = calloc(n_ul_slots_period * num_subch, sizeof(SL_sched_feedback_t));
@@ -562,20 +562,20 @@ int nr_rrc_mac_config_req_sl_preconfig(module_id_t module_id,
       nr_ulstart_slot = get_first_ul_slot(tdd->nrofDownlinkSlots, tdd->nrofDownlinkSymbols, tdd->nrofUplinkSymbols);
       // dl_UL_TransmissionPeriodicity = 6 -> get_nb_periods_per_frame() =2,  nr_slots_period = 20/2 = 10
       nr_slots_period /= get_nb_periods_per_frame(tdd->dl_UL_TransmissionPeriodicity);
-      LOG_I(NR_MAC, "tuanpm tdd is not NULL, nr_ulstart_slot = %d, nr_slots_period = %d\n", nr_ulstart_slot, nr_slots_period);
+      LOG_D(NR_MAC, "nr_ulstart_slot = %d, nr_slots_period = %d\n", nr_ulstart_slot, nr_slots_period);
     }
 
     for (int slot = 0; slot < nr_slots_frame; ++slot) {
-      //tuanpm note: 64 = sizeof(unint64_t), nr_ulstart_slot ->bitmap for uplink slots, slot uplink equilevent to bit 1
+      //note: 64 = sizeof(unint64_t), nr_ulstart_slot ->bitmap for uplink slots, slot uplink equilevent to bit 1
       mac->ulsch_slot_bitmap[slot / 64] |= (uint64_t)((slot % nr_slots_period) >= nr_ulstart_slot) << (slot % 64);
-      LOG_I(NR_MAC,
+      LOG_D(NR_MAC,
             "slot %d UL %d\n",
             slot,
             (mac->ulsch_slot_bitmap[slot / 64] & ((uint64_t)1 << (slot % 64))) != 0);
     }
     //ulsch_slot_bitmap 0 -> 64: 0000001111 0000001111 00000000000....00
 
-    //tuanpm note: it was prepared in function prepare_NR_SL_ResourcePool
+    //note: it was prepared in function prepare_NR_SL_ResourcePool
     //sl_TimeResource_r16->size = 8; sl_TimeResource_r16->bits_unused = 4; 
     BIT_STRING_t *sl_tx_time_rsrc = mac->sl_tx_res_pool->ext1->sl_TimeResource_r16;
     // total_downlink_slots_in_bitmap = ((8<<3 - 4)/4)*(10-4) = 90
@@ -778,7 +778,7 @@ void nr_rrc_mac_config_req_sl_mib(module_id_t module_id,
 
     const int n_ul_slots_period = tdd ? tdd->nrofUplinkSlots + (tdd->nrofUplinkSymbols > 0 ? 1 : 0) : nr_slots_frame;
     uint16_t num_subch = sl_get_num_subch(mac->sl_tx_res_pool);
-    // tuanpm update for all ue schedule list
+    //update for all ues in schedule list
     for (int i = 0; i < MAX_SL_UE_CONNECTIONS + 1; ++i) {
       if (!mac->sl_info.list[i]) continue;
       mac->sl_info.list[i]->UE_sched_ctrl.sched_psfch = calloc(n_ul_slots_period * num_subch, sizeof(SL_sched_feedback_t));

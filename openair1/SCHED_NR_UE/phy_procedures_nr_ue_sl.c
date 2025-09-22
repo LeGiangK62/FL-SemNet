@@ -94,7 +94,7 @@ int nr_slsch_procedures(
 
 	pusch_pdu.maintenance_parms_v3.tbSizeLbrmBytes = slsch_pdu->tbslbrm >> 3;
 
-	LOG_I(NR_PHY, "%4d.%2d Calling nr_ulsch_decoding\n", frame_rx, slot_rx);
+	LOG_D(NR_PHY, "%4d.%2d Calling nr_ulsch_decoding\n", frame_rx, slot_rx);
 	
 	int nbDecode = nr_ulsch_decoding(
 		NULL, 

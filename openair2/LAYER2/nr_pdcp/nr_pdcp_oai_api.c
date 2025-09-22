@@ -523,24 +523,24 @@ static void *enb_tun_read_thread(void *_)
 
 #include <arpa/inet.h>
 #include <linux/ip.h>   // struct iphdr
-//tuanpm pdcp add function parse ueid
+//pdcp add function parse ueid
 static int parse_ueid_from_tun(char *payload) {
   struct iphdr *ip = (struct iphdr *)(payload);
 
   struct in_addr dst;
   dst.s_addr = ip->daddr;
 
-  LOG_I(PDCP, "IPv4 packet: dst=%s, protocol=%d, length=%d\n",
+  LOG_D(PDCP, "IPv4 packet: dst=%s, protocol=%d, length=%d\n",
         inet_ntoa(dst), ip->protocol, ntohs(ip->tot_len));
 
   // Suppose format of dest ip is 10.0.0.<ueid>
   uint32_t ip_host = ntohl(dst.s_addr);   // convert to host byte order
   uint8_t last_octet = ip_host & 0xFF;    // lowest byte = last octet
-  LOG_I(PDCP, "ueid = %u\n", last_octet-1);
+  LOG_D(PDCP, "ueid = %u\n", last_octet-1);
 
   return last_octet-1;   // map 10.0.0.x -> UEID = x-1
 }
-//tuanpm end
+//end
 
 static void *ue_tun_read_thread(void *_)
 {
@@ -563,11 +563,11 @@ static void *ue_tun_read_thread(void *_)
 
     LOG_D(PDCP, "%s(): nas_sock_fd read returns len %d\n", __func__, len);
 
-    //tuanpm add parse UE id in PDCP
+    //add parse UE id in PDCP
     //for (int i = 0; i < len; i++) {
     //  fprintf(stderr, "%02x ", (unsigned char)rx_buf[i]);
     //}
-    LOG_I(PDCP, "\n");
+    // LOG_I(PDCP, "\n");
     rntiMaybeUEid = parse_ueid_from_tun(rx_buf);
     if (rntiMaybeUEid < 0) continue;
 
@@ -1065,7 +1065,7 @@ void add_drb_sl(ue_id_t srcid, NR_SL_RadioBearerConfig_r16_t *s, int ciphering_a
     mappedQFIs2Add[i] = qfi;
   }
 
-//tuanpm pdcp
+//pdcp
 //change code to support add pdcp entity for connected UEs
 #if 0
   nr_pdcp_manager_lock(nr_pdcp_ue_manager);

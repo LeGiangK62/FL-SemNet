@@ -90,9 +90,9 @@ void handle_nr_ue_sl_harq(module_id_t mod_id,
                           uint16_t src_id)
 {
   NR_UE_MAC_INST_t *mac = get_mac_inst(mod_id);
-   LOG_I(NR_MAC, "tuanpm handle_nr_ue_sl_harq\n");
+  LOG_D(NR_MAC, "handle_nr_ue_sl_harq\n");
   NR_UE_SL_SCHED_LOCK(&mac->sl_sched_lock);
-//tuanpm get UE sl_info
+//get UE sl_info
 #if 0
   NR_SL_UE_info_t **UE_SL_temp = (NR_SL_UE_info_t **)&mac->sl_info.list, *UE;
   // TODO: update for multiple UEs
@@ -130,7 +130,7 @@ void handle_nr_ue_sl_harq(module_id_t mod_id,
         abort_nr_ue_sl_harq(mac, harq_pid, UE);
       } else {
         sched_ctrl->sl_harq_processes[harq_pid].round++;
-	LOG_I(NR_MAC, "tuanpm handle_nr_ue_sl_harq add harq_pid %d to retrans_sl_harq\n", harq_pid);
+	      LOG_D(NR_MAC, "handle_nr_ue_sl_harq add harq_pid %d to retrans_sl_harq\n", harq_pid);
         add_tail_nr_list(&sched_ctrl->retrans_sl_harq, harq_pid);
       }
       harq_pid = sched_ctrl->feedback_sl_harq.head;
@@ -357,7 +357,7 @@ void nr_schedule_slsch(NR_UE_MAC_INST_t *mac, int frameP, int slotP, nr_sci_pdu_
   sci2_pdu->rv_index = nr_rv_round_map[cur_harq->round % 4];
   sci2_pdu->source_id = mac->src_id;
   sci2_pdu->dest_id = dest_id;
-  LOG_I(NR_MAC, "%4d.%2d Setting sci2_pdu->dest_id %d\n", frameP, slotP, sci2_pdu->dest_id);
+  LOG_D(NR_MAC, "%4d.%2d Setting sci2_pdu->dest_id %d\n", frameP, slotP, sci2_pdu->dest_id);
   sci2_pdu->harq_feedback = cur_harq->is_waiting;
   LOG_D(NR_MAC, "%4d.%2d Comparing Setting harq_feedback %d bytes_in_buffer %d sl_harq_pid %d\n", frameP, slotP, sci2_pdu->harq_feedback, rlc_status->bytes_in_buffer, cur_harq ? cur_harq->sl_harq_pid : 0);
   sci2_pdu->cast_type = 1;

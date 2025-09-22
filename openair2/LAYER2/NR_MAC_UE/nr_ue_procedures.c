@@ -181,7 +181,7 @@ void nr_ue_init_mac(module_id_t module_idP, ueinfo_t* ueinfo)
     mac->src_id = ueinfo->srcid;
     LOG_D(NR_MAC, "srcid %d\n", ueinfo->srcid);
   }
-  //tuanpm MAC init
+  //MAC init
 
   AssertFatal((get_nrUE_params()->mcs >= 0 && get_nrUE_params()->mcs <= 28), "MCS must be 1 to 28!!!");
 

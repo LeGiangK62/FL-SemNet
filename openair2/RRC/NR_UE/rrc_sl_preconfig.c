@@ -223,7 +223,7 @@ static void prepare_NR_SL_ResourcePool(NR_SL_ResourcePool_r16_t *sl_res_pool,
   sl_res_pool->ext1->sl_TimeResource_r16->size = 8;
   sl_res_pool->ext1->sl_TimeResource_r16->bits_unused = 4;
   sl_res_pool->ext1->sl_TimeResource_r16->buf = calloc(sl_res_pool->ext1->sl_TimeResource_r16->size, sizeof(uint8_t));
-  // tuanpm note
+  // note
   // EX: BITMAP 10101010.. indicating every alternating slot supported for sidelink
   // if ue is syncUE,   is_sl_syncsource = 1 so tx bitmap is 0xF0 and rx bitmap is 0x0F
   //    ue is nearbyUE, is_sl_syncsource = 0 so rx bitmap is 0xF0 and tx bitmap is 0x0F
