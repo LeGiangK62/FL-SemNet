@@ -622,7 +622,8 @@ check_install_oai_software() {
 	openssl \
 	zlib1g-dev \
 	xxd \
-	libyaml-cpp-dev\
+	libyaml-cpp-dev \
+    libfftw3-dev 
 
 
   elif [[ "$OS_BASEDISTRO" == "fedora" ]]; then
