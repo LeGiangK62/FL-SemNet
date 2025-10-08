@@ -37,7 +37,7 @@
 
 #define PSSCH_NUM_DMRS_PER_RB 6 // DMRS_TYPE 1 
 
-#define DEBUG_PSSCH 1
+// #define DEBUG_PSSCH 1
 
 /*
     Holds params needed for PSSCH resource mapping

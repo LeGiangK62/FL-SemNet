@@ -297,7 +297,9 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
   if (is_pc5)
     memset(scrambled_output_sci, 0, ((Gsci2 >> 5) + 1)*sizeof(uint32_t));
 
-  LOG_M("tb_data.txt", "", (void *)harq_process_ue->f, 3720, 1, 4);
+  #ifdef DEBUG_PSSCH
+    LOG_M("tb_data.txt", "", (void *)harq_process_ue->f, 3720, 1, 4);
+  #endif
 
 #ifdef DEBUG_PUSCH
   for (int i = 0; i < (Gsci2 >> 5) + 1;i++)
@@ -324,8 +326,11 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
                                             Gsci2,
                                             phy_data->pscch_Nid,
                                             scrambled_output_sci);
-                                            
-  LOG_M("scambled_data.txt", "", (void *)harq_process_ue->f, 3720, 1, 4);
+
+  #ifdef DEBUG_PSSCH
+    LOG_M("scambled_data.txt", "", (void *)harq_process_ue->f, 3720, 1, 4);
+  #endif
+
   /////////////
   //////////////////////////////////////////////////////////////////////////
 
@@ -778,7 +783,9 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
 
   harq_process_ue->status = SCH_IDLE;
 
-  LOG_M("ofdm_grid.txt", "", (void *)txdataF[0], frame_parms->samples_per_slot_wCP, 1, 1);
+  #ifdef DEBUG_PSSCH
+    LOG_M("ofdm_grid.txt", "", (void *)txdataF[0], frame_parms->samples_per_slot_wCP, 1, 1);
+  #endif
 
   for (int nl = 0; nl < Nl; nl++) {
     free_and_zero(tx_layers[nl]);

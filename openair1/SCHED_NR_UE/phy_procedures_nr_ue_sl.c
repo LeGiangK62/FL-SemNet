@@ -43,7 +43,7 @@
 #define TIME_FRACTION 15
 #define FREQUENCY_FRACTION 14 
 
-#define DEBUG_PSSCH 1
+// #define DEBUG_PSSCH 1
 
 void nr_fill_indication(PHY_VARS_gNB *gNB, int frame, int slot_rx, int ULSCH_id, uint8_t harq_pid, uint8_t crc_flag, int dtx_flag) {
 	AssertFatal(1==0,"Should never get here\n"); 
