@@ -3985,6 +3985,8 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     slot = sl_ind->slot_tx;
   }
 
+  LOG_D(NR_MAC, "[%s]%4d.%2d slot type: %s\n", __func__, frame, slot, (sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX)?"TX":"RX");
+
   NR_UE_MAC_INST_t *mac = get_mac_inst(mod_id);
   sl_nr_ue_mac_params_t *sl_mac = mac->SL_MAC_PARAMS;
   sl_nr_phy_config_request_t *sl_cfg = &sl_mac->sl_phy_config.sl_config_req;
@@ -4022,16 +4024,29 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
 
   bool tx_allowed=true,rx_allowed=true;
   if (mac->sl_tx_res_pool && mac->sl_tx_res_pool->ext1 && mac->sl_tx_res_pool->ext1->sl_TimeResource_r16) {
-     //note
-     //sl_tx_period = 8*8 - 4 = 60 slots
-     //slot_mod_period is block index of 8bits in sl_TimeResource_r16->buf that represents for slot_tx
-     //check the bit represents for slot in block of 8bits
-     //it bit = 0 -> slot isn't sl-tx slot -> mark tx_allowed = false
-     int sl_tx_period = 8*mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->size - mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->bits_unused;
-     int slot_mod_period = sl_ind->slot_tx%sl_tx_period;
-     uint8_t mask = mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->buf[slot_mod_period>>3];
-     if (((1<<slot_mod_period) % mask) == 0) tx_allowed=0;
+    if (sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
+      //note
+      //sl_tx_period = 8*8 - 4 = 60 slots
+      //slot_mod_period is block index of 8bits in sl_TimeResource_r16->buf that represents for slot_tx
+      //check the bit represents for slot in block of 8bits
+      //it bit = 0 -> slot isn't sl-tx slot -> mark tx_allowed = false
+      int sl_tx_period = 8*mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->size - mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->bits_unused;
+      int slot_mod_period = sl_ind->slot_tx%sl_tx_period;
+      uint8_t mask = mac->sl_tx_res_pool->ext1->sl_TimeResource_r16->buf[slot_mod_period>>3];
+#if 0
+      if (((1<<slot_mod_period) % mask) == 0) tx_allowed=0;
+#else
+      uint8_t bit = 1 << (7 -(slot_mod_period & 0x07));
+      LOG_D(NR_MAC, "[%s]%4d.%2d slot_mod_period : %d, mask :0x%2x, bit :0x%2x \n", __func__, frame, slot, slot_mod_period, mask, bit);
+      if ((mask & bit) == 0)
+          tx_allowed = false;
+    }
+    else {
+      tx_allowed = false;
+    }
+#endif
   }
+  LOG_D(NR_MAC, "[%s]%4d.%2d tx_allowed is %s\n", __func__, frame, slot, tx_allowed?"true":"false");
 
   frameslot_t frame_slot;
   frame_slot.frame = frame;
@@ -4100,13 +4115,27 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
   }
 
   if (mac->sl_rx_res_pool && mac->sl_rx_res_pool->ext1 && mac->sl_rx_res_pool->ext1->sl_TimeResource_r16) {
-     int sl_rx_period = 8*mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->size - mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->bits_unused;
-     int slot_mod_period = sl_ind->slot_rx%sl_rx_period;
-     uint8_t mask = mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->buf[slot_mod_period>>3];
-     //note
-     //mark rx_allowed is false if slot is not sl-rx slot
-     if (((1<<slot_mod_period) % mask) == 0) rx_allowed=false;
+    if (sl_ind->slot_type==SIDELINK_SLOT_TYPE_RX) {
+      int sl_rx_period = 8*mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->size - mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->bits_unused;
+      int slot_mod_period = sl_ind->slot_rx%sl_rx_period;
+      uint8_t mask = mac->sl_rx_res_pool->ext1->sl_TimeResource_r16->buf[slot_mod_period>>3];
+      //note
+      //mark rx_allowed is false if slot is not sl-rx slot
+#if 0
+      if (((1<<slot_mod_period) % mask) == 0) rx_allowed=false;
+#else
+      uint8_t bit = 1 << (7 -(slot_mod_period & 0x07));
+      LOG_D(NR_MAC, "[%s]%4d.%2d slot_mod_period : %d, mask :0x%2x, bit :0x%2x \n", __func__, frame, slot, slot_mod_period, mask, bit);
+      if ((mask & bit) == 0)
+        rx_allowed = false;
+    }
+    else {
+      rx_allowed=false;
+    }
+        
+#endif
   }
+  LOG_D(NR_MAC, "[%s]%4d.%2d rx_allowed is %s\n", __func__, frame, slot, rx_allowed?"true":"false");
 
   //note
   //get info of previous slot
@@ -4433,8 +4462,11 @@ bool slot_has_psfch(NR_UE_MAC_INST_t *mac, BIT_STRING_t *phy_sl_bitmap, uint64_t
   if (psfch_period == 0) {
     return false;
   }
+//tuanpm rm AssertFatal slot structure
+#if 0
   AssertFatal(conf->pattern1.nrofUplinkSlots == 4 && conf->pattern1.nrofDownlinkSlots == 6,
               "Invalid configuration set. Please update the nrofUplinkSlots to 4 and nrofDownlinkSlots to 6.\n");
+#endif
   bool sl_slot = is_sl_slot(mac, phy_sl_bitmap, phy_sl_map_size, abs_index_cur_slot);
   bool has_psfch = sl_slot && ((conf->pattern1.nrofUplinkSlots % psfch_period) == 0);
   LOG_D(NR_MAC, "num_sl_slots %ld has_psfch %d, abs slot %ld, is_sl_slot %d\n",
@@ -4443,9 +4475,15 @@ bool slot_has_psfch(NR_UE_MAC_INST_t *mac, BIT_STRING_t *phy_sl_bitmap, uint64_t
 }
 
 void validate_selected_sl_slot(bool tx, bool rx, NR_TDD_UL_DL_ConfigCommon_t *conf, frameslot_t frame_slot) {
+  LOG_D(NR_MAC, "[%s] %s frame.slot %d.%d\n", __func__, tx?"tx":"rx", frame_slot.frame, frame_slot.slot);
+//tuanpm rm AssertFatal slot structure
+#if 0
   AssertFatal(conf->pattern1.nrofUplinkSlots == 4 && conf->pattern1.nrofDownlinkSlots == 6,
               "Invalid configuration set. Please update the nrofUplinkSlots to 4 and nrofDownlinkSlots to 6.\n");
+#endif
   if (get_nrUE_params()->sync_ref) {
+//tuanpm change the conditions
+#if 0
     if (tx) {
       AssertFatal((frame_slot.slot == 6 || frame_slot.slot == 7 || frame_slot.slot == 8 || frame_slot.slot == 9),
                   "As a transmitting syncref UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
@@ -4457,7 +4495,22 @@ void validate_selected_sl_slot(bool tx, bool rx, NR_TDD_UL_DL_ConfigCommon_t *co
                   "you should be selecting resources with slot 16, 17, 18, or 19 only.\n",
                   conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
     }
+#else
+    if (tx) {
+      AssertFatal((frame_slot.slot >= 0 && frame_slot.slot <= 9),
+                  "As a transmitting syncref UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
+                  "you should be selecting resources with slot 0 to 9.\n",
+                  conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
+    } else if (rx) {
+      AssertFatal((frame_slot.slot >= 10 && frame_slot.slot <= 19),
+                  "As a receiving syncref UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
+                  "you should be selecting resources with slot 10 to 19.\n",
+                  conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
+    }
+#endif
   } else if (!get_nrUE_params()->sync_ref) {
+//tuanpm change the conditions
+#if 0
     if (tx) {
       AssertFatal((frame_slot.slot == 16 || frame_slot.slot == 17 || frame_slot.slot == 18 || frame_slot.slot == 19),
                   "As a transmitting nearby UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
@@ -4469,6 +4522,19 @@ void validate_selected_sl_slot(bool tx, bool rx, NR_TDD_UL_DL_ConfigCommon_t *co
                   "you should be selecting resources with slot 6, 7, 8, or 9 only.\n",
                   conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
     }
+#else
+    if (tx) {
+      AssertFatal((frame_slot.slot >= 10 && frame_slot.slot <= 19),
+                  "As a transmitting nearby UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
+                  "you should be selecting resources with slot 16, 17,1 8, or 19 only.\n",
+                  conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
+    } else if (rx) {
+      AssertFatal((frame_slot.slot >= 0 && frame_slot.slot <= 9),
+                  "As a receiving nearby UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
+                  "you should be selecting resources with slot 6, 7, 8, or 9 only.\n",
+                  conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
+    }
+#endif
   }
 }
 
@@ -4622,7 +4688,7 @@ int get_physical_sl_pool(NR_UE_MAC_INST_t *mac, BIT_STRING_t *sl_time_rsrc, BIT_
   int tdd_pattern_len = nr_slots_period;
   // in case TX: sl_bitmap_num_bits = (8*8) -4 = 60
   int8_t sl_bitmap_num_bits = ((sl_time_rsrc->size << 3) - sl_time_rsrc->bits_unused);
-  // phy_sl_bits = 60 + 60*(10-4)/ = 150
+  // phy_sl_bits = 60 + 60/4*(10-4) = 150
   int phy_sl_bits = sl_bitmap_num_bits + (sl_bitmap_num_bits / ul_slots_period * (nr_slots_period - ul_slots_period));
   AssertFatal(ul_slots_period > 0, "No UL slot found in the given TDD pattern");
   AssertFatal(sl_bitmap_num_bits % ul_slots_period == 0, "SL bit map size should be multiple of number of UL slots in the TDD pattern");

@@ -220,14 +220,22 @@ static void prepare_NR_SL_ResourcePool(NR_SL_ResourcePool_r16_t *sl_res_pool,
 
   sl_res_pool->ext1 = calloc(1, sizeof(*sl_res_pool->ext1));
   sl_res_pool->ext1->sl_TimeResource_r16 = calloc(1, sizeof(*sl_res_pool->ext1->sl_TimeResource_r16));
+#if 0
   sl_res_pool->ext1->sl_TimeResource_r16->size = 8;
   sl_res_pool->ext1->sl_TimeResource_r16->bits_unused = 4;
+#else
+  sl_res_pool->ext1->sl_TimeResource_r16->size = 10;
+  sl_res_pool->ext1->sl_TimeResource_r16->bits_unused = 0;
+#endif
   sl_res_pool->ext1->sl_TimeResource_r16->buf = calloc(sl_res_pool->ext1->sl_TimeResource_r16->size, sizeof(uint8_t));
   // note
   // EX: BITMAP 10101010.. indicating every alternating slot supported for sidelink
   // if ue is syncUE,   is_sl_syncsource = 1 so tx bitmap is 0xF0 and rx bitmap is 0x0F
   //    ue is nearbyUE, is_sl_syncsource = 0 so rx bitmap is 0xF0 and tx bitmap is 0x0F
   // -> so when syncUE transmit, nearbyUE will receive in same slots (syncUE tx_bitmpa = nearbyUE rx_bitmap) and vice versa
+  
+//tuanpm change sl bitmap
+#if 0
   for (int i=0;i<sl_res_pool->ext1->sl_TimeResource_r16->size;i++) {
     if (is_txpool) {
         sl_res_pool->ext1->sl_TimeResource_r16->buf[i] = (is_sl_syncsource) ? 0xF0 //0x88;//0xAA;
@@ -237,6 +245,33 @@ static void prepare_NR_SL_ResourcePool(NR_SL_ResourcePool_r16_t *sl_res_pool,
                                                                             : 0xF0;//0x11;//0x55;
     }
   }
+#else
+  for (int i=0;i<=sl_res_pool->ext1->sl_TimeResource_r16->size/5;i++) {
+    if (is_txpool) {
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5] = (is_sl_syncsource) ? 0xFF //0x88;//0xAA;
+                                                                              : 0x00;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+1] = (is_sl_syncsource) ? 0xC0 //0x88;//0xAA;
+                                                                                : 0x3F;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+2] = (is_sl_syncsource) ? 0x0F //0x88;//0xAA;
+                                                                                : 0xF0;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+3] = (is_sl_syncsource) ? 0xFC //0x88;//0xAA;
+                                                                                : 0x03;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+4] = (is_sl_syncsource) ? 0x00 //0x88;//0xAA;
+                                                                                : 0xFF;//0x11;//0x55;
+    } else {
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5] = (is_sl_syncsource) ? 0x00 //0x88;//0xAA;
+                                                                              : 0xFF;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+1] = (is_sl_syncsource) ? 0x3F //0x88;//0xAA;
+                                                                                : 0xC0;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+2] = (is_sl_syncsource) ? 0xF0 //0x88;//0xAA;
+                                                                                : 0x0F;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+3] = (is_sl_syncsource) ? 0x03 //0x88;//0xAA;
+                                                                                : 0xFC;//0x11;//0x55;
+        sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5+4] = (is_sl_syncsource) ? 0xFF //0x88;//0xAA;
+                                                                                : 0x00;//0x11;//0x55;
+    }
+  }
+#endif
 
   // mask out unused bits
   sl_res_pool->ext1->sl_TimeResource_r16->buf[sl_res_pool->ext1->sl_TimeResource_r16->size - 1] &= (0 - (1 << (sl_res_pool->ext1->sl_TimeResource_r16->bits_unused)));
