@@ -139,7 +139,7 @@ static inline bool log_rf_channel_stats(
   double snr_dB = output_power_dBm - measured_noise_dBm;
   
   if (snr_dB > 1 && snr_dB < 50) {
-    LOG_I(HW, "RF: Pin=%+6.2f dB | Pout=%+6.2f dB | Loss=%+6.2f dB | Noise=%+6.2f dB | SNR=%+6.2f dB\n",
+    LOG_D(HW, "RF: Pin=%+6.2f dB | Pout=%+6.2f dB | Loss=%+6.2f dB | Noise=%+6.2f dB | SNR=%+6.2f dB\n",
           input_power_dBm, 
           output_power_dBm, 
           path_loss_dB, 
