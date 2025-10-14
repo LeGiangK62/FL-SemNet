@@ -247,38 +247,39 @@ void nr_schedule_slsch(NR_UE_MAC_INST_t *mac, int frameP, int slotP, nr_sci_pdu_
   uint8_t ri = 0;
   uint8_t cqi_Table = 0;
   uint8_t cqi = sched_ctrl->rx_csi_report.CQI;
-  sched_pssch->mcs = sched_ctrl->sl_max_mcs;
+  // sched_pssch->mcs = sched_ctrl->sl_max_mcs;
+  sched_pssch->mcs = 28; // set to max MCS for now
 
   int mcs_tb_ind = 0;
-  // we are using as a flag to indicate if csi report was received
-  if (cqi) {
-    if (sci_pdu->additional_mcs.nbits > 0)
-      mcs_tb_ind = sci_pdu->additional_mcs.val;
-    if (mcs_tb_ind == 0)
-      cqi_Table = NR_CSI_ReportConfig__cqi_Table_table1;
-    else if (mcs_tb_ind == 1)
-      cqi_Table = NR_CSI_ReportConfig__cqi_Table_table2;
-    else if (mcs_tb_ind == 2)
-      cqi_Table = NR_CSI_ReportConfig__cqi_Table_table3;
+  // // we are using as a flag to indicate if csi report was received
+  // if (cqi) {
+  //   if (sci_pdu->additional_mcs.nbits > 0)
+  //     mcs_tb_ind = sci_pdu->additional_mcs.val;
+  //   if (mcs_tb_ind == 0)
+  //     cqi_Table = NR_CSI_ReportConfig__cqi_Table_table1;
+  //   else if (mcs_tb_ind == 1)
+  //     cqi_Table = NR_CSI_ReportConfig__cqi_Table_table2;
+  //   else if (mcs_tb_ind == 2)
+  //     cqi_Table = NR_CSI_ReportConfig__cqi_Table_table3;
 
-    sched_pssch->mcs = get_mcs_from_cqi(mcs_tb_ind, cqi_Table, cqi, get_nrUE_params()->mcs);
-    sched_ctrl->sl_max_mcs = sched_pssch->mcs;
-    ri = sched_ctrl->rx_csi_report.RI;
-  }
+  //   sched_pssch->mcs = get_mcs_from_cqi(mcs_tb_ind, cqi_Table, cqi, get_nrUE_params()->mcs);
+  //   sched_ctrl->sl_max_mcs = sched_pssch->mcs;
+  //   ri = sched_ctrl->rx_csi_report.RI;
+  // }
 
-  /* Calculate coeff */
-  NR_bler_options_t *sl_bo = &sl_mac->sl_bler;
-  sl_bo->lower = LOWER_BLER;
-  sl_bo->upper = UPPER_BLER;
-  sl_bo->max_mcs = MAX_MCS;
+  // /* Calculate coeff */
+  // NR_bler_options_t *sl_bo = &sl_mac->sl_bler;
+  // sl_bo->lower = LOWER_BLER;
+  // sl_bo->upper = UPPER_BLER;
+  // sl_bo->max_mcs = MAX_MCS;
 
-  const int max_mcs_table = mcs_tb_ind == 1 ? 27 : 28;
-  int max_mcs = min(sched_ctrl->sl_max_mcs, max_mcs_table);
-  if (sl_bo->harq_round_max == 1)
-    sched_pssch->mcs = max_mcs;
-  else {
-    sched_pssch->mcs = get_mcs_from_bler(sl_bo, stats, &sched_ctrl->sl_bler_stats, max_mcs, frameP);
-  }
+  // const int max_mcs_table = mcs_tb_ind == 1 ? 27 : 28;
+  // int max_mcs = min(sched_ctrl->sl_max_mcs, max_mcs_table);
+  // if (sl_bo->harq_round_max == 1)
+  //   sched_pssch->mcs = max_mcs;
+  // else {
+  //   sched_pssch->mcs = get_mcs_from_bler(sl_bo, stats, &sched_ctrl->sl_bler_stats, max_mcs, frameP);
+  // }
 
   uint16_t sl_max_num_reserve = *mac->sl_tx_res_pool->sl_UE_SelectedConfigRP_r16->sl_MaxNumPerReserve_r16;
   /*
