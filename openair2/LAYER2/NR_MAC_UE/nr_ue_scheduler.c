@@ -3316,7 +3316,7 @@ static void nr_store_slsch_buffer(NR_UE_MAC_INST_t *mac, frame_t frame, sub_fram
 
     if (sched_ctrl->rlc_status[lcid].bytes_in_buffer == 0)
         //continue;
-	return;
+	    return;
 
     sched_ctrl->sl_pdus_total += sched_ctrl->rlc_status[lcid].pdus_in_buffer;
     sched_ctrl->num_total_bytes += sched_ctrl->rlc_status[lcid].bytes_in_buffer;
@@ -3468,6 +3468,70 @@ void preprocess(NR_UE_MAC_INST_t *mac,
   //}
 }
 
+// Check if slot has a bit set in bitmap
+#define SLOT_IS_SET(bitmap, slot) \
+    (((slot) >= 10 && (slot) <= 19) && ((bitmap) & (1u << ((slot) - 10))))
+
+static uint16_t g_ue_slot_bitmap[MAX_SL_UE_CONNECTIONS+1][MAX_SL_UE_CONNECTIONS+1] = {  {0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000},
+                                                                                        {0x0000, 0x03FF, 0x0000, 0x0000, 0x0000, 0x0000},
+                                                                                        {0x0000, 0x001F, 0x03E0, 0x0000, 0x0000, 0x0000},
+                                                                                        {0x0000, 0x000F, 0x0070, 0x0380, 0x0000, 0x0000},
+                                                                                        {0x0000, 0x0007, 0x0038, 0x00C0, 0x0300, 0x0000},
+                                                                                        {0x0000, 0x0003, 0x000C, 0x0030, 0x00C0, 0x0300}
+                                                                                     };
+
+static NR_SL_UE_info_t *get_schedule_ue(NR_UE_MAC_INST_t *mac, uint16_t frame, uint16_t slot) {
+  AssertFatal((0 < get_nrUE_params()->nr_remote_ue) && (get_nrUE_params()->nr_remote_ue <= MAX_SL_UE_CONNECTIONS), 
+              "Number of remote UEs must be 1 to %d", MAX_SL_UE_CONNECTIONS);
+
+  NR_SL_UE_info_t *UE = NULL;
+  NR_SL_UEs_t *UE_info = &mac->sl_info;
+  uint8_t nr_total_ue = get_nrUE_params()->nr_remote_ue + 1;
+
+  if (get_nrUE_params()->sync_ref) {
+    static uint8_t uid = 1;
+    uint8_t nr_try = 0;
+    
+    while (nr_try++ < nr_total_ue) {
+      UE = find_UE(mac, uid);
+      uid = (uid + 1) % nr_total_ue;
+
+      if (!UE) continue;
+
+      mac_rlc_status_resp_t rlc_status = mac_rlc_status_ind(0, UE->uid, 0, frame, slot, 
+                                                            ENB_FLAG_NO, MBMS_FLAG_NO, 4, mac->src_id, UE->uid);
+
+      if (rlc_status.bytes_in_buffer == 0) {
+        LOG_D(NR_MAC, "[%d.%d] UE ID %d rlc_status.bytes_in_buffer = 0\n", frame, slot, UE->uid);
+        UE = NULL;
+        continue;
+      }
+
+      break;
+    }
+  }
+  else {
+    AssertFatal(mac->src_id > 0 && mac->src_id <= get_nrUE_params()->nr_remote_ue,
+                "Invalid src_id %d: must be between 1 and %d", mac->src_id, get_nrUE_params()->nr_remote_ue);
+
+    AssertFatal((slot >= 10 && slot <= 19),
+                  "As a transmitting nearby UE, based on the current configuration of uplink and downlink slots, "
+                  "you should be selecting resources with slot 10 to 19 only.\n");
+                  
+    if (!SLOT_IS_SET(g_ue_slot_bitmap[get_nrUE_params()->nr_remote_ue][mac->src_id], slot)) {
+      LOG_D(NR_MAC, "[%d.%d] isn't occupied for src_id %d, bitmap 0x%.4x, \n", frame, slot, 
+                      mac->src_id, g_ue_slot_bitmap[get_nrUE_params()->nr_remote_ue][mac->src_id]);
+      UE = NULL;
+    }
+    else {
+      UE = UE_info->list[0];
+    }
+  }
+  if (UE) 
+    LOG_D(NR_MAC, "[%d.%d] scheduled for uid %d\n", frame, slot, UE->uid);
+  return UE;
+}
+
 bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
                               nr_sidelink_indication_t *sl_ind,
                               const NR_SL_BWP_ConfigCommon_r16_t *sl_bwp,
@@ -3510,24 +3574,8 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
   NR_SL_UEs_t *UE_info = &mac->sl_info;
 
   //add
-  NR_SL_UE_info_t *UE = NULL;
-  uint8_t nr_nearby = 2;
-
-  if (get_nrUE_params()->sync_ref) {
-    uint8_t sched_id = (frame % nr_nearby + 1);
-    UE = find_UE(mac, sched_id);
-    
-    if (!UE) {
-      LOG_W(NR_MAC, "UE_info->list[%d] is empty\n", sched_id);
-      return is_resource_allocated;
-    }
-  }else {
-    if ((frame % nr_nearby + 1) != mac->src_id) {
-      LOG_D(NR_MAC, "this frame isn't scheduled for mac->src_id = %d\n", mac->src_id);
-      return is_resource_allocated;
-    }
-    UE = UE_info->list[0];
-  }
+  NR_SL_UE_info_t *UE = get_schedule_ue(mac, frame, slot);
+  if (!UE) return is_resource_allocated;
 
   //note
   //preprocess
@@ -4530,12 +4578,12 @@ void validate_selected_sl_slot(bool tx, bool rx, NR_TDD_UL_DL_ConfigCommon_t *co
     if (tx) {
       AssertFatal((frame_slot.slot >= 10 && frame_slot.slot <= 19),
                   "As a transmitting nearby UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
-                  "you should be selecting resources with slot 16, 17,1 8, or 19 only.\n",
+                  "you should be selecting resources with slot 10 to 19 only.\n",
                   conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
     } else if (rx) {
       AssertFatal((frame_slot.slot >= 0 && frame_slot.slot <= 9),
                   "As a receiving nearby UE, based on the current configuration of uplink slots = %ld and downlink = %ld, "
-                  "you should be selecting resources with slot 6, 7, 8, or 9 only.\n",
+                  "you should be selecting resources with slot 0 to 9 only.\n",
                   conf->pattern1.nrofUplinkSlots, conf->pattern1.nrofDownlinkSlots);
     }
 #endif

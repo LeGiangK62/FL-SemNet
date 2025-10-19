@@ -1063,7 +1063,7 @@ void nr_rlc_add_drb_sl(int srcid, int drb_id, const NR_SL_RLC_BearerConfig_r16_t
   }
   LOG_I(RLC, "%s:%s:%d: added SL_DRB %d to UE with SRCID 0x%x\n", __FILE__, __FUNCTION__, __LINE__, drb_id,srcid);
 #else
-  for (uint8_t ueid = 0; ueid < MAX_SL_UE_CONNECTIONS; ++ueid) {
+  for (uint8_t ueid = 0; ueid < MAX_SL_UE_CONNECTIONS+1; ++ueid) {
     if (ueid == srcid) continue;
 
     switch (rlc_BearerConfig->sl_RLC_Config_r16->present) {
