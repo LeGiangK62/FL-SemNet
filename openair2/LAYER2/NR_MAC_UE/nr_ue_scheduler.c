@@ -4077,6 +4077,7 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     }
   }
 
+#if 0
   nr_sl_transmission_params_t *sl_tx_params = &sl_mac->mac_tx_params;
   uint16_t p_prime_rsvp_tx = time_to_slots(mu, sl_tx_params->resel_counter);
   static int8_t is_rsrc_selected = false;
@@ -4113,6 +4114,7 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
       }
     }
   }
+#endif
 
   if (mac->sl_rx_res_pool && mac->sl_rx_res_pool->ext1 && mac->sl_rx_res_pool->ext1->sl_TimeResource_r16) {
     if (sl_ind->slot_type==SIDELINK_SLOT_TYPE_RX) {
@@ -4205,12 +4207,14 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     frameslot_t frame_slot;
     frame_slot.frame = frame;
     frame_slot.slot = slot;
+#if 0
     if (mac->sl_transmit_history.size > 1)
       remove_old_transmit_history(&frame_slot, sl_mac->sl_TxPool[0]->t0, &mac->sl_transmit_history, sl_mac);
     if (sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
       LOG_D(NR_MAC, "Inserting transmit history data: %4d.%2d\n", frame_slot.frame, frame_slot.slot);
       push_back(&mac->sl_transmit_history, &frame_slot);
     }
+#endif
     if ((mac->if_module != NULL) && (mac->if_module->scheduled_response != NULL))
       mac->if_module->scheduled_response(&scheduled_response);
   }
