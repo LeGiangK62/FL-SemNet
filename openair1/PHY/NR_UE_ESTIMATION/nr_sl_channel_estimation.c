@@ -567,10 +567,10 @@ void nr_pssch_channel_estimation(
                     if (start_rb[i]*NR_NB_SC_PER_RB == RE_COUNT) continue; // bypass REs of SCI 1
 
                     start_sc = (
-                        frame_parms->first_carrier_offset + 
+                        frame_parms->first_carrier_offset +
                         start_rb[i]*NR_NB_SC_PER_RB) % fft_size;
 
-                    out_h_est[sts * rx_anten_count + ant_id][i * fft_size + start_sc + k] = 
+                    out_h_est[sts * rx_anten_count + ant_id][i * fft_size + ((start_sc + k) % fft_size)] =
                         interpolated_channel[i - 1];
                 }
             }
