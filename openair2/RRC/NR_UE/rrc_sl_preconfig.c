@@ -805,4 +805,6 @@ void free_sl_rrc(uint8_t id) {
   if (rrc->sl_mib) {
     ASN_STRUCT_FREE(asn_DEF_NR_MasterInformationBlockSidelink, rrc->sl_mib);
   }
+  rrc->sl_preconfig = NULL;
+  rrc->sl_mib = NULL;
 }

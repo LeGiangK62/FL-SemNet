@@ -912,4 +912,7 @@ void nr_sl_params_read_conf(module_id_t module_id) {
       LOG_D(NR_MAC, "Provided resource selection mechanism is not supported!!!\n");
       break;
   }
+  free(sl_csi_rs_info);
+  free(sl_harq_info);
+  free(resource_selection_cfg);
 }
