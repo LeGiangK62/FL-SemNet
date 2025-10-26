@@ -979,11 +979,14 @@ static int rfsimulator_reset_stats(openair0_device *device) {
   return 0;
 }
 static void rfsimulator_end(openair0_device *device) {
+  LOG_I(HW,"rfsimulator_end\n");
   rfsimulator_state_t* s = device->priv;
   for (int i = 0; i < FD_SETSIZE; i++) {
     buffer_t *b = &s->buf[i];
-    if (b->conn_sock >= 0 )
+    if (b->conn_sock >= 0 ) {
+      removeCirBuf(s, i);
       close(b->conn_sock);
+    }
   }
   close(s->epollfd);
 }
