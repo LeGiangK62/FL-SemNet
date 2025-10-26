@@ -93,7 +93,7 @@
  *
  */
 
-
+#define UE_PROCESSSING_USING_FIFO 0
 #define RX_JOB_ID 0x1010
 #define TX_JOB_ID 100
 typedef struct {
@@ -1327,6 +1327,7 @@ void UE_processing(PHY_VARS_NR_UE *UE, nr_rxtx_thread_data_t *curMsg, int readBl
   nr_ue_rrc_timer_trigger(UE->Mod_id, curMsg->proc.frame_tx, curMsg->proc.nr_slot_tx, curMsg->proc.gNB_id);
 
   // Start TX slot processing here. It runs in parallel with RX slot processing
+#if UE_PROCESSSING_USING_FIFO
   notifiedFIFO_elt_t *newElt = newNotifiedFIFO_elt(sizeof(nr_rxtx_thread_data_t), curMsg->proc.nr_slot_tx, txFifo, processSlotTX);
   nr_rxtx_thread_data_t *curMsgTx = (nr_rxtx_thread_data_t *) NotifiedFifoData(newElt);
   curMsgTx->proc = curMsg->proc;
@@ -1337,22 +1338,39 @@ void UE_processing(PHY_VARS_NR_UE *UE, nr_rxtx_thread_data_t *curMsg, int readBl
   curMsgTx->intf_type = intf_type;
   UE->tx_wait_for_dlsch[curMsgTx->proc.nr_slot_tx] = 0;
   pushTpool(&(get_nrUE_params()->Tpool), newElt);
+#else
+  nr_rxtx_thread_data_t curMsgTx;
+  curMsgTx.proc = curMsg->proc;
+  curMsgTx.writeBlockSize = writeBlockSize;
+  curMsgTx.proc.timestamp_tx = writeTimestamp;
+  curMsgTx.UE = UE;
+  curMsgTx.tx_wait_for_dlsch = UE->tx_wait_for_dlsch[curMsgTx.proc.nr_slot_tx];
+  curMsgTx.intf_type = intf_type;
+  UE->tx_wait_for_dlsch[curMsgTx.proc.nr_slot_tx] = 0;
+  processSlotTX(&curMsgTx);
+#endif
 
   // RX slot processing. We launch and forget.
+#if UE_PROCESSSING_USING_FIFO
   newElt = newNotifiedFIFO_elt(sizeof(nr_rxtx_thread_data_t), curMsg->proc.nr_slot_rx, NULL, UE_dl_processing);
   nr_rxtx_thread_data_t *curMsgRx = (nr_rxtx_thread_data_t *) NotifiedFifoData(newElt);
   curMsgRx->proc = curMsg->proc;
   curMsgRx->UE = UE;
   curMsgRx->phy_data = UE_dl_preprocessing(UE, &curMsg->proc, intf_type);
   pushTpool(&(get_nrUE_params()->Tpool), newElt);
+#else
+  UE_dl_preprocessing(UE, &curMsg->proc, intf_type);
+#endif
 
   // Wait for TX slot processing to finish
+#if UE_PROCESSSING_USING_FIFO
   notifiedFIFO_elt_t *res;
   res = pullTpool(txFifo, &(get_nrUE_params()->Tpool));
   if (res == NULL)
     LOG_E(PHY, "Tpool has been aborted\n");
   else
     delNotifiedFIFO_elt(res);
+#endif
 }
 
 void init_NR_UE(int nb_inst,
