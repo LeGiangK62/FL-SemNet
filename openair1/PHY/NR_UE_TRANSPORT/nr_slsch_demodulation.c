@@ -379,21 +379,7 @@ int sl_pssch_recover(
 		);
 	#endif
 
-	// free H_est
-    // if (rx_pssch_vars->ul_ch_estimates) {
-    //     for (int i = 0; i != rx_anten_count*num_layer; i++) {
-    //         free_and_zero(rx_pssch_vars->ul_ch_estimates[i]);
-    //     }
-    //     free(rx_pssch_vars->ul_ch_estimates);
-    // }
-    
-    // if (rx_pssch_vars->ul_ch_estimates_time) {
-    //     for (int i = 0; i != rx_anten_count*num_layer; i++) {
-    //         free_and_zero(rx_pssch_vars->ul_ch_estimates_time[i]);
-    //     }
-    //     free(rx_pssch_vars->ul_ch_estimates_time);
-    // }
-
+	// Free allocated memory after demap
 	free(rx_grid);
 	free(data_grid_demapper);
 	free(h_grid_demapper);
@@ -533,6 +519,21 @@ int sl_pssch_recover(
 		1010, 
 		PSCCH_N_ID
 	);
+
+	// Free channel estimation memory
+	if (rx_pssch_vars->ul_ch_estimates_time) {
+		for (int i = 0; i != rx_anten_count*num_layer; i++) {
+			free_and_zero(rx_pssch_vars->ul_ch_estimates_time[i]);
+		}
+		free_and_zero(rx_pssch_vars->ul_ch_estimates_time);
+	}
+
+	if (rx_pssch_vars->ul_ch_estimates) {
+		for (int i = 0; i != rx_anten_count*num_layer; i++) {
+			free_and_zero(rx_pssch_vars->ul_ch_estimates[i]);
+		}
+		free_and_zero(rx_pssch_vars->ul_ch_estimates);
+	}
 
 	#ifdef DEBUG_PSSCH
 		LOG_M("rxdataF_sci_2_llr.txt", "", (void *)sci_2_soft_bit_demapper, G_SCI_2, 1, 0);
