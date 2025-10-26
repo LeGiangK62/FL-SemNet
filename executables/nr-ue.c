@@ -1373,11 +1373,16 @@ void init_NR_UE(int nb_inst,
   }
 }
 
+#define MAX_NR_UE_THREADS 1
+pthread_t threads[MAX_NR_UE_THREADS];
+pthread_t threads_sl[MAX_NR_UE_THREADS];
+pthread_t RU_pthread;
+pthread_t stat_pthread;
+
 void init_NR_UE_threads(int nb_inst) {
   int inst;
 
-  pthread_t threads[nb_inst];
-  pthread_t threads_sl[nb_inst];
+  AssertFatal(nb_inst <= MAX_NR_UE_THREADS, "nb_inst > maximum number of UE threads %d\n", MAX_NR_UE_THREADS);
   uint8_t sl_mode = get_softmodem_params()->sl_mode;
 
   for (inst=0; inst < nb_inst; inst++) {
@@ -1390,10 +1395,21 @@ void init_NR_UE_threads(int nb_inst) {
     else {
       threadCreate(&threads_sl[inst], UE_thread_sl, (void *)UE, "UEthreadsl", -1, OAI_PRIORITY_RT_MAX);
     }
-    threadCreate(&threads_sl[inst], UE_RU_thread, (void *)UE, "UERUthread", -1, OAI_PRIORITY_RT_MAX);
+    threadCreate(&RU_pthread, UE_RU_thread, (void *)UE, "UERUthread", -1, OAI_PRIORITY_RT_MAX);
     if (!IS_SOFTMODEM_NOSTATS_BIT) {
-      pthread_t stat_pthread;
       threadCreate(&stat_pthread, nrL1_UE_stats_thread, UE, "L1_UE_stats", -1, OAI_PRIORITY_RT_LOW);
     }
+  }
+}
+
+void deinit_NR_Sidelink_UE(int nb_inst) {
+  int inst;
+
+  for (inst=0; inst < nb_inst; inst++) {
+    pthread_join(threads_sl[inst], NULL);
+    pthread_join(RU_pthread, NULL);
+    if (!IS_SOFTMODEM_NOSTATS_BIT) 
+      pthread_join(stat_pthread, NULL);
+    free_sl_rrc(inst);
   }
 }
