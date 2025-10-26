@@ -11,6 +11,7 @@ typedef struct ueinfo {
   int fourthOctet;
   uint8_t remote_ue_id;
   uint8_t is_relay_ue;
+  uint8_t nr_remote_ue;
 } ueinfo_t;
 
 #define  CONFIG_HLP_IF_FREQ                "IF frequency for RF, if needed\n"
@@ -99,6 +100,7 @@ typedef struct {
   uint32_t       sync_ref;
   uint8_t        mcs;
   double         snr;
+  uint8_t        nr_remote_ue;
 } nrUE_params_t;
 extern uint64_t get_nrUE_optmask(void);
 extern uint64_t set_nrUE_optmask(uint64_t bitmask);

@@ -1090,7 +1090,7 @@ void add_drb_sl(ue_id_t srcid, NR_SL_RadioBearerConfig_r16_t *s, int ciphering_a
   nr_pdcp_manager_unlock(nr_pdcp_ue_manager);
 #else
   nr_pdcp_manager_lock(nr_pdcp_ue_manager);
-  for (uint8_t ueid = 0; ueid < MAX_SL_UE_CONNECTIONS; ++ueid) {
+  for (uint8_t ueid = 0; ueid < MAX_SL_UE_CONNECTIONS+1; ++ueid) {
     if (ueid == srcid) continue;
     //nr_pdcp_ue_t *ue = nr_pdcp_manager_get_ue(nr_pdcp_ue_manager, srcid);
     nr_pdcp_ue_t *ue = nr_pdcp_manager_get_ue(nr_pdcp_ue_manager, ueid);

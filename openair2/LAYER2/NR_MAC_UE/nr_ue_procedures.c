@@ -219,6 +219,7 @@ void nr_ue_init_mac(module_id_t module_idP, ueinfo_t* ueinfo)
     create_nr_list(&UE_sched_ctrl->feedback_sl_harq, 16);
     create_nr_list(&UE_sched_ctrl->retrans_sl_harq, 16);
   }
+  get_nrUE_params()->nr_remote_ue = ueinfo->nr_remote_ue;
 #endif
 }
 
