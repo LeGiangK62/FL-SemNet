@@ -796,5 +796,7 @@ uint32_t polar_decoder_int16(int16_t *input,
   out[0]=Ar;
 
   if (nid) *nid=crc&65535;
-  polarReturn crc^rxcrc;
+
+  uint32_t result = crc^rxcrc;
+  polarReturn result;
 }
