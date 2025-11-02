@@ -14,7 +14,6 @@
                 "--sa",
                 "--sl-mode", "2",
                 "--rfsim",
-                "--rfsimulator.options", "chanmod",
                 "--rfsimulator.serveraddrsl", "127.0.0.1",
                 "--rfsimulator.serverportsl", "4048"
             ],
@@ -48,7 +47,6 @@
                 "--sl-mode", "2",
                 "--sync-ref",
                 "--rfsim",
-                "--rfsimulator.options", "chanmod",
                 "--rfsimulator.serveraddrsl", "server",
                 "--rfsimulator.serverportsl", "4048"
             ],
