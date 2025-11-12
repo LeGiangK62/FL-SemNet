@@ -687,8 +687,10 @@ void nr_rrc_mac_transmit_slss_req(module_id_t module_id,
   sl_mac->tx_sl_bch.sl_mib[0] = byte0;
   sl_mac->tx_sl_bch.sl_mib[1] = byte1 | sl_mac->tx_sl_bch.sl_mib[1];
 
+  uint32_t mib_value;
+  memcpy(&mib_value, sl_mac->tx_sl_bch.sl_mib, sizeof(uint32_t));
   LOG_I(NR_MAC, "[UE%d]SL RRC->MAC: TX SLSS REQ - TDD CONFIG STUFFED INSIDE - SL-MIB :%x\n",
-                                                    module_id, *((uint32_t *)sl_mac->tx_sl_bch.sl_mib));
+                                                    module_id, mib_value);
 }
 
 //This API is called by RRC after it determines that UE needs to keep

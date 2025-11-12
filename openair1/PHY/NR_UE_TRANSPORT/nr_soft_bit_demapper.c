@@ -158,7 +158,7 @@ void qam64_llr_demapper(
 	const __m256i swap_in_index = _mm256_setr_epi32(0, 1, 4, 5, 2, 3, 6, 7);
 	
 	uint32_t i;
-	for (i = 0; i < N_RE; i += 8) {
+	for (i = 0; i+8 < N_RE; i += 8) {
 		__m256i in_vector = _mm256_loadu_si256((__m256i *)&input_symbol[i]);
 		#ifdef DEBUG_LLR
 			m256i_16x16_monitor(in_vector);
