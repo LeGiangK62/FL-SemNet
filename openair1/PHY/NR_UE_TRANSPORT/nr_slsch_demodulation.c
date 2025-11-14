@@ -311,10 +311,12 @@ int sl_pssch_recover(
 		(pssch_sym_count*N_RB - pscch_sym_count*pscch_rb_count)*NR_NB_SC_PER_RB - 
 		total_re_dmrs_count;
 	
-	__attribute__((aligned(32))) c16_t channel_demapper[num_layer * rx_anten_count][total_active_re];
+	// __attribute__((aligned(32))) c16_t channel_demapper[num_layer * rx_anten_count][total_active_re];
+	__attribute__((aligned(32))) c16_t channel_demapper[num_layer * rx_anten_count][total_active_re*2];
 	memset(channel_demapper, 0, sizeof(channel_demapper));
 
-	__attribute__((aligned(32))) c16_t shared_data_demapper[rx_anten_count][total_active_re];
+	// __attribute__((aligned(32))) c16_t shared_data_demapper[rx_anten_count][total_active_re];
+	__attribute__((aligned(32))) c16_t shared_data_demapper[rx_anten_count][total_active_re*2];
 	memset(shared_data_demapper, 0, sizeof(shared_data_demapper));
     
 	nr_phy_pssch_params_t params = {
