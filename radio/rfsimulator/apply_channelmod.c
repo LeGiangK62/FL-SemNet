@@ -67,7 +67,7 @@ void rxAddInput( const c16_t *input_sig,
   const double pathLossLinear = pow(10,channelDesc->path_loss_dB/20.0);
   // Energy in one sample to calibrate input noise
   // the normalized OAI value seems to be 256 as average amplitude (numerical amplification = 1)
-  const double noise_per_sample = pow(10,channelDesc->noise_power_dB/20.0) * 256;
+  const double noise_per_sample = pow(10,channelDesc->noise_power_dB/20.0) * 32767;
   const int dd = abs(channelDesc->channel_offset);
   const int nbTx=channelDesc->nb_tx;
 
