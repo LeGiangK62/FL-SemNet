@@ -421,6 +421,13 @@ void psbch_pscch_pssch_processing(
 
 		unsigned int rx_offset = fp->get_samples_slot_timestamp(proc->nr_slot_rx,fp,0);
 
+		sl_nr_rx_config_pssch_sci_pdu_t *pssch_pdu = &phy_data->nr_sl_pssch_sci_pdu;
+		uint8_t Qm = pssch_pdu->mod_order;
+		if (Qm < 2 || Qm > 6) {
+			LOG_E(NR_PHY, "PSSCH Modulation order %d not supported\n", Qm);
+			return;
+		}
+
 		const uint32_t rx_llr_buf_sz = 36432; // Fix it
 		uint32_t G_SL_SCH;
   		int16_t* sl_sch_unscrambler = (int16_t *)malloc16_clear(rx_llr_buf_sz * sizeof(int16_t));

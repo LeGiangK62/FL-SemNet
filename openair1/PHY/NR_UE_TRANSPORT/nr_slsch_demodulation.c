@@ -390,11 +390,6 @@ int sl_pssch_recover(
 	//--- Step 2: Channel Equalization
 	//---
 	uint8_t Qm = pssch_pdu->mod_order;
-	if (Qm != 2 && Qm != 4 && Qm != 6) {
-		LOG_W(PHY, "PSSCH demodulation: Modulation order %d not supported\n", Qm);
-		return -1;
-	}
-
 	int32_t buffer_length = ((total_active_re + 31) >> 5) << 5;
 	__attribute__((aligned(32))) c16_t data_equalizer[num_layer][buffer_length];
 	
