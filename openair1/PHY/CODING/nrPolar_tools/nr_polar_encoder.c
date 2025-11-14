@@ -501,6 +501,8 @@ void polar_encoder_fast(uint64_t *A,
                         uint8_t aggregation_level) {
                         
   t_nrPolar_params *polarParams=nr_polar_params(messageType, messageLength, aggregation_level, false);
+  uint64_t tmp;
+  memcpy(&tmp, A, sizeof(uint64_t));
 
 #ifdef POLAR_CODING_DEBUG
   printf("polarParams->payloadBits = %i\n", polarParams->payloadBits);
@@ -577,7 +579,8 @@ void polar_encoder_fast(uint64_t *A,
       A64_flip[1] = 0xff;
       A64_flip[2] = 0xff;
     }
-    uint64_t Aprime= (uint64_t)(((uint64_t)*A)<<(64-bitlen));
+    // uint64_t Aprime= (uint64_t)(((uint64_t)*A)<<(64-bitlen));
+    uint64_t Aprime = tmp << (64 - bitlen);
     A64_flip[0+offset]=((uint8_t *)&Aprime)[7];
     A64_flip[1+offset]=((uint8_t *)&Aprime)[6];
     A64_flip[2+offset]=((uint8_t *)&Aprime)[5];
@@ -615,7 +618,8 @@ void polar_encoder_fast(uint64_t *A,
 
   //??? b_{N'-1} b_{N'-2} ... b_{N'-A} b_{N'-A-1} ... b_{N'-A-Nparity} = a_{N-1} a_{N-2} ... a_{N-A} p_{N_parity-1} ... p_0
   uint64_t B[4]= {0};
-  B[0] = (A[0] << polarParams->crcParityBits) | tcrc;
+  // B[0] = (A[0] << polarParams->crcParityBits) | tcrc;
+  B[0] = (tmp << polarParams->crcParityBits) | tcrc;
   for (int n = 1; n < quadwlen; n++)
     if ((bitlen+63)/64 > n)
       B[n] = (A[n] << polarParams->crcParityBits) | (A[n-1]>>(64-polarParams->crcParityBits));

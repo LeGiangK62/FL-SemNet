@@ -246,7 +246,7 @@ static void prepare_NR_SL_ResourcePool(NR_SL_ResourcePool_r16_t *sl_res_pool,
     }
   }
 #else
-  for (int i=0;i<=sl_res_pool->ext1->sl_TimeResource_r16->size/5;i++) {
+  for (int i=0;i<sl_res_pool->ext1->sl_TimeResource_r16->size/5;i++) {
     if (is_txpool) {
         sl_res_pool->ext1->sl_TimeResource_r16->buf[i*5] = (is_sl_syncsource) ? 0xFF //0x88;//0xAA;
                                                                               : 0x00;//0x11;//0x55;
@@ -805,4 +805,6 @@ void free_sl_rrc(uint8_t id) {
   if (rrc->sl_mib) {
     ASN_STRUCT_FREE(asn_DEF_NR_MasterInformationBlockSidelink, rrc->sl_mib);
   }
+  rrc->sl_preconfig = NULL;
+  rrc->sl_mib = NULL;
 }

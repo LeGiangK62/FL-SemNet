@@ -224,8 +224,10 @@ void fill_pssch_pscch_pdu(sl_nr_ue_mac_params_t *sl_mac_params,
   int sci_size = nr_sl_pssch_pscch_pdu->pscch_sci_payload_len;
   int sci2_size = nr_sl_pssch_pscch_pdu->sci2_payload_len;
 
-  *sci_payload = 0;
-  *sci2_payload = 0;
+  // *sci_payload = 0;
+  // *sci2_payload = 0;
+  memset(sci_payload, 0, sizeof(uint64_t));
+  memset(sci2_payload, 0, sizeof(uint64_t));
 
   // freq domain allocation starts
   nr_sl_pssch_pscch_pdu->startrb= *sl_res_pool->sl_StartRB_Subchannel_r16;
@@ -393,6 +395,8 @@ void fill_pssch_pscch_pdu(sl_nr_ue_mac_params_t *sl_mac_params,
   }
 
   pos=0;
+  uint64_t tmp;
+  memcpy(&tmp, sci2_payload, sizeof(tmp));
   switch(format2) {
     case NR_SL_SCI_FORMAT_2A:
     case NR_SL_SCI_FORMAT_2B:
@@ -401,82 +405,99 @@ void fill_pssch_pscch_pdu(sl_nr_ue_mac_params_t *sl_mac_params,
 	    //harq_pid; // 4 bits
             fsize = 4;
 	    for (int i = 0; i < fsize; i++)
-		   *sci2_payload |= (((uint64_t)sci2_pdu->harq_pid >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		  //  *sci2_payload |= (((uint64_t)sci2_pdu->harq_pid >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+      tmp |= (((uint64_t)sci2_pdu->harq_pid >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
 	    //ndi; // 1 bit
-	    *sci2_payload |= ((uint64_t)sci2_pdu->ndi  & 1) << (sci2_size - pos++ -1);
+	    // *sci2_payload |= ((uint64_t)sci2_pdu->ndi  & 1) << (sci2_size - pos++ -1);
+      tmp |= ((uint64_t)sci2_pdu->ndi  & 1) << (sci2_size - pos++ -1);
 	    //rv_index; // 2 bits
             fsize = 2;
 	    for (int i = 0; i < fsize; i++)
-		   *sci2_payload |= (((uint64_t)sci2_pdu->rv_index >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		    // *sci2_payload |= (((uint64_t)sci2_pdu->rv_index >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		    tmp |= (((uint64_t)sci2_pdu->rv_index >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
 	    //source_id; // 8 bits
             fsize = 8;
 	    for (int i = 0; i < fsize; i++)
-		   *sci2_payload |= (((uint64_t)sci2_pdu->source_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		    // *sci2_payload |= (((uint64_t)sci2_pdu->source_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		    tmp |= (((uint64_t)sci2_pdu->source_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
 	    //dest_id; // 16 bits
             fsize = 16;
 	    for (int i = 0; i < fsize; i++)
-		   *sci2_payload |= (((uint64_t)sci2_pdu->dest_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		    // *sci2_payload |= (((uint64_t)sci2_pdu->dest_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+		    tmp |= (((uint64_t)sci2_pdu->dest_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
 	    //harq_feedback; //1 bit
-	    *sci2_payload |= ((uint64_t)sci2_pdu->harq_feedback  & 1) << (sci2_size - pos++ -1);
+	    // *sci2_payload |= ((uint64_t)sci2_pdu->harq_feedback  & 1) << (sci2_size - pos++ -1);
+	    tmp |= ((uint64_t)sci2_pdu->harq_feedback  & 1) << (sci2_size - pos++ -1);
 	    if (format2==NR_SL_SCI_FORMAT_2A) {
 	      //cast_type // 2 bits formac 2A
 	      fsize = 2;
 	      for (int i = 0; i < fsize; i++)
-	  	   *sci2_payload |= (((uint64_t)sci2_pdu->cast_type >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
-            }
+	  	    // *sci2_payload |= (((uint64_t)sci2_pdu->cast_type >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	  	    tmp |= (((uint64_t)sci2_pdu->cast_type >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+      }
 	    if (format2==NR_SL_SCI_FORMAT_2C || format2==NR_SL_SCI_FORMAT_2A)
 	      // csi_req // 1 bit format 2A, format 2C
-	      *sci2_payload |= ((uint64_t)sci2_pdu->csi_req  & 1) << (sci2_size - pos++ -1);
+	      // *sci2_payload |= ((uint64_t)sci2_pdu->csi_req  & 1) << (sci2_size - pos++ -1);
+	      tmp |= ((uint64_t)sci2_pdu->csi_req  & 1) << (sci2_size - pos++ -1);
 
 	    if (format2==NR_SL_SCI_FORMAT_2B) {
 	      // zone_id // 12 bits format 2B
 	      fsize = 12;
 	      for (int i = 0; i < fsize; i++)
-	  	   *sci2_payload |= (((uint64_t)sci2_pdu->zone_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	  	    // *sci2_payload |= (((uint64_t)sci2_pdu->zone_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	  	    tmp |= (((uint64_t)sci2_pdu->zone_id >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
 
 	      // communication_range; // 4 bits depending on sl-ZoneConfigMCR-Index, format 2B
 	      // note fill in for R17
 	      if (0) {
 	        fsize = 4;
 	        for (int i = 0; i < fsize; i++)
-	  	     *sci2_payload |= (((uint64_t)sci2_pdu->communication_range.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
-              }
+	  	      // *sci2_payload |= (((uint64_t)sci2_pdu->communication_range.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	  	      tmp |= (((uint64_t)sci2_pdu->communication_range.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+        }
 	    }
 	    else if (format2==NR_SL_SCI_FORMAT_2C) {
 
-       	     // providing_req_ind; // 1 bit, format 2C
-	     *sci2_payload |= ((uint64_t)sci2_pdu->providing_req_ind  & 1) << (sci2_size - pos++ -1);
-             // resource_combinations; // depending on n_subChannel^SL (sl-NumSubchennel), N_rsv_period (sl-ResourceReservePeriodList) and sl-MultiReservedResource, format 2C
-             if (0) {
-               fsize = 0;
-	       for (int i = 0; i < fsize; i++)
-	          *sci2_payload |= (((uint64_t)sci2_pdu->resource_combinations.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
-             }
-	     // first_resource_location; // 8 bits, format 2C
-	     fsize = 8;
-	     for (int i = 0; i < fsize; i++)
-	        *sci2_payload |= (((uint64_t)sci2_pdu->first_resource_location >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
-	     // reference_slot_location; // depending on mu, format 2C
-	     if (0) {
-               fsize = 0;
-	       for (int i = 0; i < fsize; i++)
-	          *sci2_payload |= (((uint64_t)sci2_pdu->reference_slot_location.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
-             }
+        // providing_req_ind; // 1 bit, format 2C
+	      // *sci2_payload |= ((uint64_t)sci2_pdu->providing_req_ind  & 1) << (sci2_size - pos++ -1);
+	      tmp |= ((uint64_t)sci2_pdu->providing_req_ind  & 1) << (sci2_size - pos++ -1);
+        // resource_combinations; // depending on n_subChannel^SL (sl-NumSubchennel), N_rsv_period (sl-ResourceReservePeriodList) and sl-MultiReservedResource, format 2C
+        if (0) {
+          fsize = 0;
+	        for (int i = 0; i < fsize; i++)
+	          // *sci2_payload |= (((uint64_t)sci2_pdu->resource_combinations.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	          tmp |= (((uint64_t)sci2_pdu->resource_combinations.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+        }
+	      // first_resource_location; // 8 bits, format 2C
+	      fsize = 8;
+	      for (int i = 0; i < fsize; i++)
+	        // *sci2_payload |= (((uint64_t)sci2_pdu->first_resource_location >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	        tmp |= (((uint64_t)sci2_pdu->first_resource_location >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	      // reference_slot_location; // depending on mu, format 2C
+	      if (0) {
+          fsize = 0;
+	        for (int i = 0; i < fsize; i++)
+	          // *sci2_payload |= (((uint64_t)sci2_pdu->reference_slot_location.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	          tmp |= (((uint64_t)sci2_pdu->reference_slot_location.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+        }
              // resource_set_type; // 1 bit, format 2C
-	     *sci2_payload |= ((uint64_t)sci2_pdu->resource_set_type  & 1) << (sci2_size - pos++ -1);
-	     //	lowest_subchannel_indices; // depending on n_subChannel^SL, format 2C
-	     if (0) {
-	       fsize = 0;
-	       for (int i = 0; i < fsize; i++)
-	          *sci2_payload |= (((uint64_t)sci2_pdu->lowest_subchannel_indices.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
-             }
+	      // *sci2_payload |= ((uint64_t)sci2_pdu->resource_set_type  & 1) << (sci2_size - pos++ -1);
+	      tmp |= ((uint64_t)sci2_pdu->resource_set_type  & 1) << (sci2_size - pos++ -1);
+	      //	lowest_subchannel_indices; // depending on n_subChannel^SL, format 2C
+	      if (0) {
+	        fsize = 0;
+	        for (int i = 0; i < fsize; i++)
+	          // *sci2_payload |= (((uint64_t)sci2_pdu->lowest_subchannel_indices.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+	          tmp |= (((uint64_t)sci2_pdu->lowest_subchannel_indices.val >> (fsize - i - 1)) & 1) << (sci2_size - pos++ -1);
+        }
 	     //
 	    }
 	    break;
-        default:
-          AssertFatal(1==0,"Unknown format %d for sci2\n",format2);
-          break;
+    default:
+      AssertFatal(1==0,"Unknown format %d for sci2\n",format2);
+      break;
   }
+  memcpy(sci2_payload, &tmp, sizeof(tmp));
   nr_sl_pssch_pscch_pdu->slsch_payload_length = slsch_pdu_length;
 };
 

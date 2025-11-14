@@ -2710,7 +2710,7 @@ typedef struct {
   //NR_POWER_HEADROOM_CMD *phr_pr;
   int tot_mac_ce_len;
   uint8_t total_mac_pdu_header_len;
-} NR_UE_MAC_CE_INFO;
+} __attribute__ ((__packed__)) NR_UE_MAC_CE_INFO;
 
 /*
 nr_ue_get_sdu_mac_ce_pre finds length in various mac_ce field
@@ -3800,6 +3800,7 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
           }
 
           if (buflen_remain > 0) {
+            #if 1
             NR_UE_MAC_CE_INFO *mac_ce_p = (NR_UE_MAC_CE_INFO *) pdu;
             mac_ce_p->bsr_len = 0;
             mac_ce_p->bsr_ce_len = 0;
@@ -3812,7 +3813,26 @@ bool nr_ue_sl_pssch_scheduler(NR_UE_MAC_INST_t *mac,
             mac_ce_p->tot_mac_ce_len = nr_ue_get_sdu_mac_ce_pre(0, 0, frame, slot, 0, pdu, buflen, mac_ce_p, PC5);
             buflen_remain -= mac_ce_p->tot_mac_ce_len;
             pdu += mac_ce_p->tot_mac_ce_len;
-            LOG_D(NR_PHY, "buflen_remain %d, sdu_length_total %d, total_mac_pdu_header_len %d, adding tot_mac_ce_len %d, \n", buflen_remain, mac_ce_p->sdu_length_total, mac_ce_p->total_mac_pdu_header_len, mac_ce_p->tot_mac_ce_len);
+            LOG_D(NR_PHY, "buflen_remain %d, sdu_length_total %d, total_mac_pdu_header_len %d, adding tot_mac_ce_len %d, \n", 
+              buflen_remain, mac_ce_p->sdu_length_total, mac_ce_p->total_mac_pdu_header_len, mac_ce_p->tot_mac_ce_len);
+            #else
+            NR_UE_MAC_CE_INFO mac_ce_p = {0};
+            mac_ce_p.bsr_len = 0;
+            mac_ce_p.bsr_ce_len = 0;
+            mac_ce_p.bsr_header_len = 0;
+            mac_ce_p.phr_len = 0;
+            mac_ce_p.sdu_length_total = sdu_length_total;
+            mac_ce_p.total_mac_pdu_header_len = total_mac_pdu_header_len;
+
+            //nr_ue_get_sdu_mac_ce_pre updates all mac_ce related header field related to length
+            mac_ce_p.tot_mac_ce_len = nr_ue_get_sdu_mac_ce_pre(0, 0, frame, slot, 0, pdu, buflen, &mac_ce_p, PC5);
+            buflen_remain -= mac_ce_p.tot_mac_ce_len;
+            
+            LOG_D(NR_PHY, "buflen_remain %d, sdu_length_total %d, total_mac_pdu_header_len %d, adding tot_mac_ce_len %d, \n", 
+              buflen_remain, mac_ce_p.sdu_length_total, mac_ce_p.total_mac_pdu_header_len, mac_ce_p.tot_mac_ce_len);
+            memcpy(pdu, &mac_ce_p, sizeof(mac_ce_p));
+            pdu += mac_ce_p.tot_mac_ce_len;
+            #endif
           }
         }
       }
@@ -4125,6 +4145,7 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     }
   }
 
+#if 0
   nr_sl_transmission_params_t *sl_tx_params = &sl_mac->mac_tx_params;
   uint16_t p_prime_rsvp_tx = time_to_slots(mu, sl_tx_params->resel_counter);
   static int8_t is_rsrc_selected = false;
@@ -4161,6 +4182,7 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
       }
     }
   }
+#endif
 
   if (mac->sl_rx_res_pool && mac->sl_rx_res_pool->ext1 && mac->sl_rx_res_pool->ext1->sl_TimeResource_r16) {
     if (sl_ind->slot_type==SIDELINK_SLOT_TYPE_RX) {
@@ -4253,12 +4275,14 @@ void nr_ue_sidelink_scheduler(nr_sidelink_indication_t *sl_ind) {
     frameslot_t frame_slot;
     frame_slot.frame = frame;
     frame_slot.slot = slot;
+#if 0
     if (mac->sl_transmit_history.size > 1)
       remove_old_transmit_history(&frame_slot, sl_mac->sl_TxPool[0]->t0, &mac->sl_transmit_history, sl_mac);
     if (sl_ind->slot_type == SIDELINK_SLOT_TYPE_TX) {
       LOG_D(NR_MAC, "Inserting transmit history data: %4d.%2d\n", frame_slot.frame, frame_slot.slot);
       push_back(&mac->sl_transmit_history, &frame_slot);
     }
+#endif
     if ((mac->if_module != NULL) && (mac->if_module->scheduled_response != NULL))
       mac->if_module->scheduled_response(&scheduled_response);
   }

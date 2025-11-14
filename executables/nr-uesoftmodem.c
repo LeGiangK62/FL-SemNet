@@ -612,6 +612,8 @@ int main( int argc, char **argv ) {
   printf("Returned from ITTI signal handler\n");
   oai_exit=1;
   printf("oai_exit=%d\n",oai_exit);
+  
+  deinit_NR_Sidelink_UE(1);
 
   if (ouput_vcd)
     vcd_signal_dumper_close();

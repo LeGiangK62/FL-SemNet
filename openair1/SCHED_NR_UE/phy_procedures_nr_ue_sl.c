@@ -514,6 +514,7 @@ void psbch_pscch_pssch_processing(
 				ue->pssch_thres
 			);
 		}
+		free(sl_sch_unscrambler);
 	}
 	LOG_D(PHY,"****** end Sidelink RX-Chain for AbsSubframe %d.%d ******\n", frame_rx, nr_slot_rx);
 

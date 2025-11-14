@@ -354,11 +354,11 @@ int nr_pssch_h_est_core(
             h_time_domain
         );
 
-        int16_t *window_impulse = malloc(fft_size*sizeof(c16_t));
         uint16_t cp_length = (
             fp->nb_prefix_samples*
             fp->N_RB_SL*NR_NB_SC_PER_RB/fft_size
         );
+        int16_t *window_impulse = malloc(cp_length*sizeof(int16_t));
 
         create_raised_cosine_window(
             window_impulse,
@@ -520,10 +520,10 @@ void nr_pssch_channel_estimation(
 
 	uint8_t dmrs_count = dmrs_index;
 
-    int16_t *sample_index = malloc(dmrs_count * sizeof(c16_t));
+    int16_t *sample_index = malloc(dmrs_count * sizeof(int16_t));
     c16_t *sample_channel = malloc(dmrs_count * sizeof(c16_t));
     c16_t *interpolated_channel = malloc(pssch_sym_count * sizeof(c16_t));
-    int16_t *symbol_index_query = malloc(pssch_sym_count * sizeof(c16_t));
+    int16_t *symbol_index_query = malloc(pssch_sym_count * sizeof(int16_t));
 
     (*rsrpDMRS) /= (dmrs_count * layer_count);
 
@@ -567,10 +567,10 @@ void nr_pssch_channel_estimation(
                     if (start_rb[i]*NR_NB_SC_PER_RB == RE_COUNT) continue; // bypass REs of SCI 1
 
                     start_sc = (
-                        frame_parms->first_carrier_offset + 
+                        frame_parms->first_carrier_offset +
                         start_rb[i]*NR_NB_SC_PER_RB) % fft_size;
 
-                    out_h_est[sts * rx_anten_count + ant_id][i * fft_size + start_sc + k] = 
+                    out_h_est[sts * rx_anten_count + ant_id][i * fft_size + ((start_sc + k) % fft_size)] =
                         interpolated_channel[i - 1];
                 }
             }

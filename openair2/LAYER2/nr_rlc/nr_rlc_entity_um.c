@@ -185,6 +185,29 @@ static void reassemble_and_deliver(nr_rlc_entity_um_t *entity, int sn)
   entity->common.stats.txsdu_bytes += so;
 }
 
+static void free_pdus(nr_rlc_entity_um_t *entity, int sn)
+{
+  nr_rlc_pdu_t *pdu = entity->rx_list;
+  nr_rlc_pdu_t *prev = NULL;
+  nr_rlc_pdu_t *tmp;
+
+  while (pdu != NULL && pdu->sn != sn) {
+    prev = pdu;
+    pdu = pdu->next;
+  }
+
+  while (pdu != NULL && pdu->sn == sn) {
+    tmp = pdu;
+    pdu = pdu->next;
+    free(tmp);
+  }
+
+  if (prev == NULL)
+    entity->rx_list = pdu;
+  else
+    prev->next = pdu;
+}
+
 static void reception_actions(nr_rlc_entity_um_t *entity, nr_rlc_pdu_t *pdu)
 {
   int x = pdu->sn;
@@ -199,6 +222,9 @@ static void reception_actions(nr_rlc_entity_um_t *entity, nr_rlc_pdu_t *pdu)
         rx_next_reassembly = (rx_next_reassembly + 1) % entity->sn_modulus;
       entity->rx_next_reassembly = rx_next_reassembly;
     }
+
+    free_pdus(entity, x);
+
   } else {
     /* SDU not full */
     /* test if x is not in reassembly window, that is x >= rx_next_highest */

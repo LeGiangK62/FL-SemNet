@@ -1115,6 +1115,7 @@ void add_drb_sl(ue_id_t srcid, NR_SL_RadioBearerConfig_r16_t *s, int ciphering_a
   }
   nr_pdcp_manager_unlock(nr_pdcp_ue_manager);
 #endif
+  free(mappedQFIs2Add);
 }
 static void add_drb(int is_gnb,
                     ue_id_t rntiMaybeUEid,
